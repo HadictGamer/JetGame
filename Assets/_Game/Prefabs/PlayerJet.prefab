@@ -1497,6 +1497,7 @@ GameObject:
   - component: {fileID: 2589308109674334100}
   - component: {fileID: 5861233619407850416}
   - component: {fileID: 7873884687300907964}
+  - component: {fileID: 3218135144761487961}
   m_Layer: 0
   m_Name: PlayerJet
   m_TagString: Untagged
@@ -1598,7 +1599,26 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Input.PlayerJetInput
   inputActions: {fileID: -944628639613478452, guid: cbdfdbc2ee10e4042a33c0c53285c9c4, type: 3}
+  mouseAimController: {fileID: 3218135144761487961}
   invertPitch: 0
+  mouseAimEnabled: 0
+--- !u!114 &3218135144761487961
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8386150015491439827}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 821192df2caa95d44bcc8bf5a4a10060, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Input.MouseAimController
+  pitchGain: 0.08
+  yawGain: 0.04
+  bankGain: 0.05
+  maxBankAngle: 70
+  rollLevelGain: 0.025
 --- !u!1 &9070421784524545381
 GameObject:
   m_ObjectHideFlags: 0
