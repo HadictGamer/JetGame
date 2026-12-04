@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d563981490133e46a48efff77776c74, type: 3}
+  m_Name: DefaultJetData
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Flight.JetData
+  mass: 10000
+  linearDamping: 0.02
+  angularDamping: 2.5
+  maxThrust: 95000
+  afterburnerThrustMultiplier: 1.55
+  throttleResponseRate: 0.6
+  afterburnerThreshold: 0.98
+  wingArea: 32
+  airDensity: 1.225
+  liftCoefficient: 4.2
+  zeroLiftAoA: 2.5
+  stallAoA: 22
+  stallLiftFactor: 0.3
+  stallPitchDownTorque: 45000
+  baseDragCoefficient: 0.025
+  inducedDragFactor: 0.06
+  sideSlipDragFactor: 1.2
+  airbrakeDragBonus: 0.14
+  flapsLiftAoABonus: 6
+  flapsDragBonus: 0.045
+  gearDragBonus: 0.03
+  gearTransitionTime: 0.6
+  pitchTorque: 95000
+  rollTorque: 135000
+  yawTorque: 42000
+  referenceControlSpeed: 120
+  minControlAuthority: 0.12
+  weathervaneTorque: 25000
