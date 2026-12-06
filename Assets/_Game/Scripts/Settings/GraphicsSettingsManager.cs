@@ -15,6 +15,7 @@ namespace JetCombat.Settings
         [SerializeField] private GraphicsQualityLevel currentLevel = GraphicsQualityLevel.Medium;
 
         public GraphicsQualityLevel CurrentLevel => currentLevel;
+        public GraphicsPreset CurrentPreset => settingsData != null ? settingsData.GetPreset(currentLevel) : default;
         public event Action<GraphicsQualityLevel, GraphicsPreset> OnQualityChanged;
 
         private void Start()

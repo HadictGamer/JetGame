@@ -20,6 +20,8 @@ namespace JetCombat.Settings
         [Min(20f)] public float treeBillboardDistance;
         [Range(1f, 50f)] public float terrainPixelError;
         [Min(20f)] public float shadowDistance;
+        [Range(0f, 1.5f)] public float vfxEmissionMultiplier;
+        public bool enableWingVapour;
     }
 
     /// <summary>
@@ -35,7 +37,9 @@ namespace JetCombat.Settings
             detailObjectDensity = 0.35f,
             treeBillboardDistance = 90f,
             terrainPixelError = 14f,
-            shadowDistance = 80f
+            shadowDistance = 80f,
+            vfxEmissionMultiplier = 0.4f,
+            enableWingVapour = true
         };
 
         public GraphicsPreset medium = new GraphicsPreset
@@ -45,7 +49,9 @@ namespace JetCombat.Settings
             detailObjectDensity = 0.7f,
             treeBillboardDistance = 180f,
             terrainPixelError = 8f,
-            shadowDistance = 150f
+            shadowDistance = 150f,
+            vfxEmissionMultiplier = 0.75f,
+            enableWingVapour = true
         };
 
         public GraphicsPreset high = new GraphicsPreset
@@ -55,7 +61,9 @@ namespace JetCombat.Settings
             detailObjectDensity = 0.9f,
             treeBillboardDistance = 280f,
             terrainPixelError = 5f,
-            shadowDistance = 250f
+            shadowDistance = 250f,
+            vfxEmissionMultiplier = 1.0f,
+            enableWingVapour = true
         };
 
         public GraphicsPreset ultra = new GraphicsPreset
@@ -65,7 +73,9 @@ namespace JetCombat.Settings
             detailObjectDensity = 1f,
             treeBillboardDistance = 400f,
             terrainPixelError = 3f,
-            shadowDistance = 400f
+            shadowDistance = 400f,
+            vfxEmissionMultiplier = 1.25f,
+            enableWingVapour = true
         };
 
         public GraphicsPreset GetPreset(GraphicsQualityLevel level)

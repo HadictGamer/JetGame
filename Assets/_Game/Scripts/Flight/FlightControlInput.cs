@@ -18,6 +18,7 @@ namespace JetCombat.Flight
         public float Yaw;
         public float ThrottleDelta;
         public float TrimDelta;
+        public bool Afterburner;
         public bool Airbrake;
         public FlapSetting Flaps;
     }

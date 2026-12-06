@@ -1,4 +1,5 @@
 using System;
+using JetCombat.Diagnostics;
 using UnityEngine;
 
 namespace JetCombat.Flight
@@ -7,7 +8,6 @@ namespace JetCombat.Flight
     public class GearFoldSettings
     {
         public Transform gearTransform;
-        public Collider wheelCollider;
         public Vector3 foldAxis = Vector3.right;
         [Range(0f, 180f)] public float foldAngle = 95f;
         public bool invert;
@@ -16,6 +16,8 @@ namespace JetCombat.Flight
         private Quaternion deployedRotation;
         private float retractProgress; // 0 = deployed, 1 = retracted
         private bool initialized;
+
+        public bool IsExtended => retractProgress <= 0.01f;
 
         public void Initialize(bool startDeployed)
         {
@@ -43,11 +45,6 @@ namespace JetCombat.Flight
 
         private void Apply(bool targetDeployed)
         {
-            if (wheelCollider != null)
-            {
-                wheelCollider.enabled = retractProgress < 0.5f;
-            }
-
             if (gearTransform != null)
             {
                 float sign = invert ? -1f : 1f;
@@ -88,7 +85,16 @@ namespace JetCombat.Flight
             duration = 3f
         };
 
+        [Header("Static Root Wheel Colliders (Never Animated)")]
+        [SerializeField] private Collider[] staticWheelColliders;
+
         private bool targetDeployed = true;
+
+        public bool IsFullyExtended =>
+            targetDeployed &&
+            gearFront.IsExtended &&
+            gearLeft.IsExtended &&
+            gearRight.IsExtended;
 
         private void Awake()
         {
@@ -109,6 +115,7 @@ namespace JetCombat.Flight
             gearFront.Initialize(targetDeployed);
             gearLeft.Initialize(targetDeployed);
             gearRight.Initialize(targetDeployed);
+            UpdateWheelColliders();
         }
 
         private void OnDisable()
@@ -126,10 +133,26 @@ namespace JetCombat.Flight
 
         private void Update()
         {
+            long tGear = FrameSpikeLogger.Begin();
             float dt = Time.deltaTime;
             gearFront.Update(targetDeployed, dt);
             gearLeft.Update(targetDeployed, dt);
             gearRight.Update(targetDeployed, dt);
+            UpdateWheelColliders();
+            FrameSpikeLogger.End(SpikeSystemId.Gear, tGear);
+        }
+
+        private void UpdateWheelColliders()
+        {
+            if (staticWheelColliders == null) return;
+            bool active = IsFullyExtended;
+            for (int i = 0; i < staticWheelColliders.Length; i++)
+            {
+                if (staticWheelColliders[i] != null && staticWheelColliders[i].enabled != active)
+                {
+                    staticWheelColliders[i].enabled = active;
+                }
+            }
         }
     }
 }

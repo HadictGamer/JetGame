@@ -1,4 +1,6 @@
+using System.Text;
 using JetCombat.Camera;
+using JetCombat.Diagnostics;
 using JetCombat.Flight;
 using JetCombat.Input;
 using TMPro;
@@ -8,7 +10,8 @@ using UnityEngine.UI;
 namespace JetCombat.UI
 {
     /// <summary>
-    /// Updates numeric airspeed, altitude, throttle, G-meter, system status, and mouse-aim reticle for the bound local jet.
+    /// Updates numeric airspeed, Mach, altitude, throttle, fuel, G-meter, system status, and mouse-aim reticle
+    /// for the bound local jet with zero per-frame string allocations.
     /// </summary>
     public class FighterHUDController : MonoBehaviour
     {
@@ -30,6 +33,7 @@ namespace JetCombat.UI
         [SerializeField] private RectTransform canvasRect;
         [SerializeField] private RectTransform mouseAimReticle;
 
+        private readonly StringBuilder sb = new StringBuilder(192);
         private FlightController flightController;
         private PlayerJetInput playerInput;
         private JetCameraController cameraController;
@@ -38,6 +42,7 @@ namespace JetCombat.UI
         private float peakTurnRate;
         private string flapRefusalText = string.Empty;
         private float flapRefusalTimer;
+        private float hudRefreshTimer;
 
         public void Bind(
             FlightController jet,
@@ -59,6 +64,7 @@ namespace JetCombat.UI
             peakTurnRate = 0f;
             flapRefusalTimer = 0f;
             flapRefusalText = string.Empty;
+            hudRefreshTimer = 0f;
 
             if (flightController != null)
             {
@@ -77,6 +83,7 @@ namespace JetCombat.UI
         {
             flapRefusalText = message;
             flapRefusalTimer = 2.5f;
+            hudRefreshTimer = 0f;
         }
 
         public void Unbind()
@@ -87,27 +94,51 @@ namespace JetCombat.UI
         private void Update()
         {
             if (flightController == null) return;
+            long tHud = FrameSpikeLogger.Begin();
 
-            if (airspeedText != null)
+            if (flapRefusalTimer > 0f)
             {
-                float knots = flightController.Speed * 1.94384f;
-                airspeedText.text = $"SPD\n{flightController.Speed:0} m/s\n{knots:0} kts\nM {flightController.MachNumber:0.00}";
-            }
-
-            if (altitudeText != null)
-            {
-                altitudeText.text = $"ALT\n{flightController.Altitude:0} m";
-            }
-
-            if (throttleText != null)
-            {
-                string ab = flightController.AfterburnerActive ? " AB" : string.Empty;
-                throttleText.text = $"THR\n{flightController.Throttle * 100f:0}%{ab}";
+                flapRefusalTimer -= Time.unscaledDeltaTime;
             }
 
             if (throttleFill != null)
             {
                 throttleFill.fillAmount = flightController.Throttle;
+            }
+
+            UpdateMouseAimReticle();
+
+            hudRefreshTimer -= Time.unscaledDeltaTime;
+            if (hudRefreshTimer > 0f)
+            {
+                FrameSpikeLogger.End(SpikeSystemId.HUD, tHud);
+                return;
+            }
+            hudRefreshTimer = 0.05f; // 20 Hz text refresh, zero GC via SetText(StringBuilder)
+
+            if (airspeedText != null)
+            {
+                int spd = Mathf.RoundToInt(flightController.Speed);
+                int kts = Mathf.RoundToInt(flightController.Speed * 1.94384f);
+                sb.Clear();
+                sb.Append("SPD\n").Append(spd).Append(" m/s\n").Append(kts).Append(" kts\nM ").AppendFormat("{0:0.00}", flightController.MachNumber);
+                airspeedText.SetText(sb);
+            }
+
+            if (altitudeText != null)
+            {
+                sb.Clear();
+                sb.Append("ALT\n").Append(Mathf.RoundToInt(flightController.Altitude)).Append(" m");
+                altitudeText.SetText(sb);
+            }
+
+            if (throttleText != null)
+            {
+                sb.Clear();
+                sb.Append("THR\n").Append(Mathf.RoundToInt(flightController.Throttle * 100f)).Append('%');
+                if (flightController.AfterburnerActive) sb.Append(" [AB]");
+                sb.Append("\nFUEL ").Append(Mathf.RoundToInt(flightController.FuelNormalized * 100f)).Append('%');
+                throttleText.SetText(sb);
             }
 
             if (gMeterText != null)
@@ -116,12 +147,13 @@ namespace JetCombat.UI
                 if (Mathf.Abs(g) > Mathf.Abs(peakG)) peakG = g;
                 if (flightController.PitchRateDeg > peakPitchRate) peakPitchRate = flightController.PitchRateDeg;
                 if (flightController.TurnRateDeg > peakTurnRate) peakTurnRate = flightController.TurnRateDeg;
-                gMeterText.text = $"G {g:0.0} (MAX {peakG:0.0}) | AoA {flightController.AngleOfAttack:0.0}° | PITCH {flightController.PitchRateDeg:0.0}°/s (MAX {peakPitchRate:0.0}) | TURN {flightController.TurnRateDeg:0.0}°/s (MAX {peakTurnRate:0.0})";
-            }
 
-            if (flapRefusalTimer > 0f)
-            {
-                flapRefusalTimer -= Time.unscaledDeltaTime;
+                sb.Clear();
+                sb.AppendFormat("G {0:0.0} (MAX {1:0.0}) | AoA {2:0.0}° | PITCH {3:0.0}°/s (MAX {4:0.0}) | TURN {5:0.0}°/s (MAX {6:0.0})",
+                    g, peakG, flightController.AngleOfAttack,
+                    flightController.PitchRateDeg, peakPitchRate,
+                    flightController.TurnRateDeg, peakTurnRate);
+                gMeterText.SetText(sb);
             }
 
             if (statusText != null)
@@ -129,12 +161,18 @@ namespace JetCombat.UI
                 string camMode = cameraController != null ? cameraController.CurrentMode.ToString().ToUpperInvariant() : "CHASE";
                 string ctrlMode = playerInput != null && playerInput.MouseAimEnabled ? "MOUSE-AIM [M]" : "STICK/KEY [M]";
                 string flapText = flightController.CurrentFlapSetting.ToString().ToUpperInvariant();
-                string postStall = flightController.PostStallActive ? " | POST-STALL" : string.Empty;
-                string refused = flapRefusalTimer > 0f ? $" | {flapRefusalText}" : string.Empty;
-                statusText.text = $"CAM: {camMode} [V] | {ctrlMode}{postStall}{refused}\nGEAR: {(flightController.GearDeployed ? "DN" : "UP")} | FLAPS: {flapText} | TRIM: {flightController.PitchTrim:+0.00;-0.00;0.00} | BRK: {(flightController.AirbrakeActive ? "ON" : "OFF")}";
+                sb.Clear();
+                sb.Append("CAM: ").Append(camMode).Append(" [V] | ").Append(ctrlMode);
+                if (flightController.PostStallActive) sb.Append(" | POST-STALL");
+                if (flapRefusalTimer > 0f) sb.Append(" | ").Append(flapRefusalText);
+                sb.Append("\nGEAR: ").Append(flightController.GearDeployed ? "DN" : "UP")
+                  .Append(" | FLAPS: ").Append(flapText)
+                  .AppendFormat(" | TRIM: {0:+0.00;-0.00;0.00}", flightController.PitchTrim)
+                  .Append(" | BRK: ").Append(flightController.AirbrakeActive ? "ON" : "OFF");
+                statusText.SetText(sb);
             }
 
-            UpdateMouseAimReticle();
+            FrameSpikeLogger.End(SpikeSystemId.HUD, tHud);
         }
 
         private void UpdateMouseAimReticle()

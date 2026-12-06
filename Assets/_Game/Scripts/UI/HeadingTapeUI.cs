@@ -1,3 +1,4 @@
+using System.Text;
 using JetCombat.Flight;
 using TMPro;
 using UnityEngine;
@@ -5,7 +6,7 @@ using UnityEngine;
 namespace JetCombat.UI
 {
     /// <summary>
-    /// Scrolls a compass heading tape and updates the numeric heading readout.
+    /// Scrolls a compass heading tape and updates the numeric heading readout with zero per-frame allocations.
     /// </summary>
     public class HeadingTapeUI : MonoBehaviour
     {
@@ -14,10 +15,13 @@ namespace JetCombat.UI
         [SerializeField] private float pixelsPerDegree = 4f;
 
         private FlightController flightController;
+        private readonly StringBuilder sb = new StringBuilder(8);
+        private int lastRoundedHeading = -1;
 
         public void Bind(FlightController jet)
         {
             flightController = jet;
+            lastRoundedHeading = -1;
         }
 
         private void Update()
@@ -34,7 +38,15 @@ namespace JetCombat.UI
             if (headingText != null)
             {
                 int rounded = Mathf.RoundToInt(heading) % 360;
-                headingText.text = $"{rounded:000}°";
+                if (rounded != lastRoundedHeading)
+                {
+                    lastRoundedHeading = rounded;
+                    sb.Clear();
+                    if (rounded < 100) sb.Append('0');
+                    if (rounded < 10) sb.Append('0');
+                    sb.Append(rounded).Append('°');
+                    headingText.SetText(sb);
+                }
             }
         }
     }

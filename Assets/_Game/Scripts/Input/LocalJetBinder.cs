@@ -1,5 +1,6 @@
 using JetCombat.Camera;
 using JetCombat.Flight;
+using JetCombat.Settings;
 using JetCombat.UI;
 using JetCombat.VFX;
 using UnityEngine;
@@ -16,6 +17,7 @@ namespace JetCombat.Input
         [SerializeField] private PlayerJetInput playerInput;
         [SerializeField] private JetCameraController cameraController;
         [SerializeField] private FighterHUDController hudController;
+        [SerializeField] private GraphicsSettingsManager graphicsSettingsManager;
         [SerializeField] private UnityEngine.Camera mainCamera;
 
         [Header("Initial Local Jet (Single-Player / Offline Test)")]
@@ -61,6 +63,12 @@ namespace JetCombat.Input
             if (boundSonicBoom != null)
             {
                 boundSonicBoom.OnSonicBoom += HandleSonicBoom;
+            }
+
+            var vapour = jet.GetComponent<WingVapourController>();
+            if (vapour != null && graphicsSettingsManager != null)
+            {
+                vapour.BindGraphicsSettings(graphicsSettingsManager);
             }
 
             if (cockpitAnchor == null)

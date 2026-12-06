@@ -12,16 +12,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5f81a6e29cbee2b4fb850687d458a6e7, type: 3}
   m_Name: DefaultJetEffectsData
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.VFX.JetEffectsData
+  humidity: 0.75
   machResetThreshold: 0.96
-  coneDuration: 0.85
-  coneMaxScale: 1.35
-  boomShakeIntensity: 0.35
-  boomShakeDuration: 0.45
-  vapourMinSpeed: 85
-  vapourFullSpeed: 210
-  vapourMinAoA: 8
-  vapourFullAoA: 20
-  vapourMinG: 2.5
+  boomShakeIntensity: 0.28
+  boomShakeDuration: 0.4
+  maxBoomAudibleDistance: 8000
+  condensationMinMach: 0.95
+  condensationMaxMach: 1.05
+  condensationDuration: 1.5
+  condensationMaxScale: 1.35
+  shockRingDuration: 0.65
+  shockRingMaxScale: 22
+  vapourMinG: 4
   vapourFullG: 7.5
-  maxWingtipAlpha: 0.65
+  vapourMinAoA: 14
+  vapourFullAoA: 28
+  vapourMinSpeed: 40
+  vapourLifetime: 1
+  maxWingtipAlpha: 0.55
+  maxUpperWingEmission: 55
   maxWingRootEmission: 45

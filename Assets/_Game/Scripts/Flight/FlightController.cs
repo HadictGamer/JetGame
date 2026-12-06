@@ -1,4 +1,5 @@
 using System;
+using JetCombat.Diagnostics;
 using UnityEngine;
 
 namespace JetCombat.Flight
@@ -14,6 +15,7 @@ namespace JetCombat.Flight
         [SerializeField] private bool startWithGearDeployed = true;
 
         private Rigidbody rb;
+        private LandingGearController gearController;
         private FlightControlInput currentInput;
         private Vector3 previousVelocity;
         private float throttle;
@@ -21,10 +23,14 @@ namespace JetCombat.Flight
 
         public JetData Data => jetData;
         public float Speed { get; private set; }
+        public float SpeedOfSound { get; private set; } = 340.3f;
         public float MachNumber { get; private set; }
         public float Altitude { get; private set; }
         public float Throttle => throttle;
         public bool AfterburnerActive { get; private set; }
+        public float Fuel { get; private set; }
+        public float MaxFuel => jetData != null ? jetData.maxFuel : 1f;
+        public float FuelNormalized => MaxFuel > 0f ? Mathf.Clamp01(Fuel / MaxFuel) : 0f;
         public float GForce { get; private set; }
         public float AngleOfAttack { get; private set; }
         public bool IsStalling { get; private set; }
@@ -47,7 +53,9 @@ namespace JetCombat.Flight
         private void Awake()
         {
             rb = GetComponent<Rigidbody>();
+            gearController = GetComponent<LandingGearController>();
             gearDeployed = startWithGearDeployed;
+            Fuel = jetData != null ? jetData.maxFuel : 3500f;
             ApplyRigidbodySettings();
         }
 
@@ -94,31 +102,57 @@ namespace JetCombat.Flight
         private void FixedUpdate()
         {
             if (jetData == null) return;
+            long tFlight = FrameSpikeLogger.Begin();
 
             float dt = Time.fixedDeltaTime;
             Vector3 velocity = rb.linearVelocity;
             Speed = velocity.magnitude;
             Altitude = transform.position.y;
 
-            UpdateThrottle(dt);
+            long tAb = FrameSpikeLogger.Begin();
+            UpdateThrottleAndFuel(dt);
+            FrameSpikeLogger.End(SpikeSystemId.Afterburner, tAb);
+
             UpdateTrim(dt);
+
+            long tFlaps = FrameSpikeLogger.Begin();
             FlapProfile activeFlapProfile = UpdateFlaps();
+            FrameSpikeLogger.End(SpikeSystemId.Flaps, tFlaps);
+
             UpdateTelemetry(velocity, dt);
 
             Vector3 localVelocity = transform.InverseTransformDirection(velocity);
             float forwardSpeed = localVelocity.z;
+            float densityRatio = Mathf.Exp(-Mathf.Max(0f, Altitude) / 8500f);
 
-            ApplyThrust();
-            ApplyAerodynamics(velocity, localVelocity, forwardSpeed, activeFlapProfile);
+            ApplyThrust(densityRatio);
+            ApplyAerodynamics(velocity, localVelocity, forwardSpeed, densityRatio, activeFlapProfile);
             ApplyControlTorques(forwardSpeed, activeFlapProfile);
             ApplyLightStabilityAssist();
             ApplyGroundHandling(velocity, localVelocity, forwardSpeed, dt);
+
+            FrameSpikeLogger.End(SpikeSystemId.Flight, tFlight);
         }
 
-        private void UpdateThrottle(float dt)
+        private void UpdateThrottleAndFuel(float dt)
         {
             throttle = Mathf.Clamp01(throttle + currentInput.ThrottleDelta * jetData.throttleResponseRate * dt);
-            AfterburnerActive = throttle >= jetData.afterburnerThreshold && currentInput.ThrottleDelta > 0.05f;
+            bool hasFuel = Fuel > 0f;
+            bool abRequested = currentInput.Afterburner ||
+                               (throttle >= jetData.afterburnerThreshold && currentInput.ThrottleDelta > 0.05f);
+            AfterburnerActive = hasFuel && throttle >= jetData.afterburnerThreshold && abRequested;
+
+            if (hasFuel)
+            {
+                float burnRate = AfterburnerActive
+                    ? jetData.afterburnerFuelRate
+                    : throttle * jetData.dryFuelRate;
+                Fuel = Mathf.Max(0f, Fuel - burnRate * dt);
+            }
+            else
+            {
+                throttle = 0f;
+            }
         }
 
         private void UpdateTrim(float dt)
@@ -183,22 +217,23 @@ namespace JetCombat.Flight
             GForce = Vector3.Dot(feltAccel, transform.up) / 9.81f;
 
             float tempKelvin = Mathf.Max(216.65f, 288.15f - 0.0065f * Mathf.Max(0f, Altitude));
-            float speedOfSound = 20.05f * Mathf.Sqrt(tempKelvin);
-            MachNumber = speedOfSound > 0.1f ? Speed / speedOfSound : 0f;
+            SpeedOfSound = 20.05f * Mathf.Sqrt(tempKelvin);
+            MachNumber = SpeedOfSound > 0.1f ? Speed / SpeedOfSound : 0f;
         }
 
-        private void ApplyThrust()
+        private void ApplyThrust(float densityRatio)
         {
-            float thrust = throttle * jetData.maxThrust;
-            if (AfterburnerActive)
-            {
-                thrust *= jetData.afterburnerThrustMultiplier;
-            }
+            if (Fuel <= 0f) return;
 
-            rb.AddForce(transform.forward * thrust, ForceMode.Force);
+            float thrustLapse = Mathf.Pow(densityRatio, jetData.altitudeThrustLapseExponent);
+            float thrust = AfterburnerActive
+                ? jetData.afterburnerThrust
+                : throttle * jetData.maxThrust;
+
+            rb.AddForce(transform.forward * (thrust * thrustLapse), ForceMode.Force);
         }
 
-        private void ApplyAerodynamics(Vector3 velocity, Vector3 localVelocity, float forwardSpeed, in FlapProfile flapProfile)
+        private void ApplyAerodynamics(Vector3 velocity, Vector3 localVelocity, float forwardSpeed, float densityRatio, in FlapProfile flapProfile)
         {
             if (Speed < 0.5f)
             {
@@ -207,7 +242,7 @@ namespace JetCombat.Flight
                 return;
             }
 
-            float dynamicPressure = 0.5f * jetData.airDensity * Speed * Speed;
+            float dynamicPressure = 0.5f * (jetData.airDensity * densityRatio) * Speed * Speed;
             float effectiveAoA = AngleOfAttack + jetData.zeroLiftAoA + flapProfile.liftAoABonus;
             float absAoA = Mathf.Abs(AngleOfAttack);
 
@@ -228,8 +263,15 @@ namespace JetCombat.Flight
             float liftMagnitude = dynamicPressure * jetData.wingArea * liftCoeff * forwardFactor;
             rb.AddForce(transform.up * liftMagnitude, ForceMode.Force);
 
-            // Drag: parasitic + induced + systems + high-AoA post-stall drag
-            float dragCoeff = jetData.baseDragCoefficient + jetData.inducedDragFactor * liftCoeff * liftCoeff + flapProfile.dragBonus;
+            // Drag: parasitic + induced + transonic wave drag + systems + high-AoA post-stall drag
+            float machDiff = (MachNumber - 1.02f) / 0.14f;
+            float transonicWaveDrag = jetData.transonicDragFactor * Mathf.Exp(-machDiff * machDiff)
+                                      + 0.015f * Mathf.Clamp01(MachNumber - 1.0f);
+
+            float dragCoeff = jetData.baseDragCoefficient
+                            + jetData.inducedDragFactor * liftCoeff * liftCoeff
+                            + transonicWaveDrag
+                            + flapProfile.dragBonus;
             if (currentInput.Airbrake) dragCoeff += jetData.airbrakeDragBonus;
             if (gearDeployed) dragCoeff += jetData.gearDragBonus;
             if (absAoA > jetData.stallAoA)
@@ -298,7 +340,7 @@ namespace JetCombat.Flight
             // Earned thrust vectoring torque during post-stall (player must still recover manually)
             if (PostStallActive)
             {
-                float tvFactor = throttle * (AfterburnerActive ? jetData.afterburnerThrustMultiplier : 1f);
+                float tvFactor = throttle * (AfterburnerActive ? 1.5f : 1f);
                 Vector3 tvTorque = new Vector3(
                     ElevatorDeflection * jetData.thrustVectoringPitchTorque,
                     RudderDeflection * jetData.thrustVectoringYawTorque,
@@ -330,6 +372,7 @@ namespace JetCombat.Flight
         private void ApplyGroundHandling(Vector3 velocity, Vector3 localVelocity, float forwardSpeed, float dt)
         {
             if (!gearDeployed || dt <= 0f) return;
+            if (gearController != null && !gearController.IsFullyExtended) return;
 
             // Start raycast just below the fuselage belly so it never hits the jet's own collider.
             Vector3 rayOrigin = transform.position - transform.up * 0.55f;

@@ -17,10 +17,14 @@ MonoBehaviour:
   inertiaTensor: {x: 48000, y: 58000, z: 16000}
   linearDamping: 0.02
   angularDamping: 2.5
-  maxThrust: 95000
-  afterburnerThrustMultiplier: 1.55
+  maxThrust: 115000
+  afterburnerThrust: 175000
   throttleResponseRate: 0.6
   afterburnerThreshold: 0.98
+  altitudeThrustLapseExponent: 0.4
+  maxFuel: 3500
+  dryFuelRate: 1.2
+  afterburnerFuelRate: 6.5
   wingArea: 32
   airDensity: 1.225
   liftCoefficient: 4.2
@@ -31,6 +35,7 @@ MonoBehaviour:
   stallControlMultiplier: 0.35
   baseDragCoefficient: 0.025
   inducedDragFactor: 0.06
+  transonicDragFactor: 0.065
   sideSlipDragFactor: 1.2
   airbrakeDragBonus: 0.14
   elevatorAuthority: 105000

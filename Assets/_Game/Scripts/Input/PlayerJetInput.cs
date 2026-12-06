@@ -25,6 +25,7 @@ namespace JetCombat.Input
         private InputAction rollAction;
         private InputAction yawAction;
         private InputAction throttleAction;
+        private InputAction afterburnerAction;
         private InputAction pitchTrimAction;
         private InputAction airbrakeAction;
         private InputAction flapsUpAction;
@@ -37,6 +38,7 @@ namespace JetCombat.Input
         private InputAction toggleMouseAimAction;
 
         private FlapSetting requestedFlaps = FlapSetting.Up;
+        private bool afterburnerToggled;
         private bool suppressMouseAim;
         private float smoothedPitch;
         private float smoothedRoll;
@@ -70,6 +72,7 @@ namespace JetCombat.Input
             rollAction = flightMap.FindAction("Roll", true);
             yawAction = flightMap.FindAction("Yaw", true);
             throttleAction = flightMap.FindAction("Throttle", true);
+            afterburnerAction = flightMap.FindAction("Afterburner", false);
             pitchTrimAction = flightMap.FindAction("PitchTrim", false);
             airbrakeAction = flightMap.FindAction("Airbrake", true);
             flapsUpAction = flightMap.FindAction("FlapsUp", false);
@@ -88,6 +91,7 @@ namespace JetCombat.Input
 
             if (flapsUpAction != null) flapsUpAction.performed += HandleFlapsUpPerformed;
             if (flapsDownAction != null) flapsDownAction.performed += HandleFlapsDownPerformed;
+            if (afterburnerAction != null) afterburnerAction.performed += HandleAfterburnerPerformed;
             gearAction.performed += HandleGearPerformed;
             cameraAction.performed += HandleCameraPerformed;
             fireAction.performed += HandleFirePerformed;
@@ -106,6 +110,7 @@ namespace JetCombat.Input
 
             if (flapsUpAction != null) flapsUpAction.performed -= HandleFlapsUpPerformed;
             if (flapsDownAction != null) flapsDownAction.performed -= HandleFlapsDownPerformed;
+            if (afterburnerAction != null) afterburnerAction.performed -= HandleAfterburnerPerformed;
             gearAction.performed -= HandleGearPerformed;
             cameraAction.performed -= HandleCameraPerformed;
             fireAction.performed -= HandleFirePerformed;
@@ -173,12 +178,18 @@ namespace JetCombat.Input
                 Roll = smoothedRoll,
                 Yaw = smoothedYaw,
                 ThrottleDelta = throttleAction.ReadValue<float>(),
+                Afterburner = afterburnerToggled,
                 TrimDelta = pitchTrimAction != null ? pitchTrimAction.ReadValue<float>() : 0f,
                 Airbrake = airbrakeAction.IsPressed(),
                 Flaps = requestedFlaps
             };
 
             boundJet.SetControlInput(controlInput);
+        }
+
+        private void HandleAfterburnerPerformed(InputAction.CallbackContext ctx)
+        {
+            afterburnerToggled = !afterburnerToggled;
         }
 
         private void HandleFlapsUpPerformed(InputAction.CallbackContext ctx)
@@ -227,13 +238,11 @@ namespace JetCombat.Input
         private void HandleFirePerformed(InputAction.CallbackContext ctx)
         {
             OnFirePressed?.Invoke();
-            Debug.Log("[Weapon Input] Primary Fire (Space / Gamepad South)");
         }
 
         private void HandleMissilePerformed(InputAction.CallbackContext ctx)
         {
             OnMissilePressed?.Invoke();
-            Debug.Log("[Weapon Input] Missile Launch (F / Gamepad East)");
         }
 
         private void HandleToggleMouseAim(InputAction.CallbackContext ctx)

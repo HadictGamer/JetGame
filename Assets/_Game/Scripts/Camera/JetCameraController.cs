@@ -1,3 +1,4 @@
+using JetCombat.Diagnostics;
 using JetCombat.Flight;
 using JetCombat.Input;
 using Unity.Cinemachine;
@@ -103,12 +104,17 @@ namespace JetCombat.Camera
 
         private void LateUpdate()
         {
+            long tCam = FrameSpikeLogger.Begin();
             if (Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame)
             {
                 ToggleCameraSmoothing();
             }
 
-            if (flightController == null || cameraPivot == null) return;
+            if (flightController == null || cameraPivot == null)
+            {
+                FrameSpikeLogger.End(SpikeSystemId.Camera, tCam);
+                return;
+            }
 
             // Copy jet's interpolated transform position exactly with zero position damping.
             cameraPivot.position = flightController.transform.position;
@@ -126,6 +132,7 @@ namespace JetCombat.Camera
                     UpdateFreeLookCamera();
                     break;
             }
+            FrameSpikeLogger.End(SpikeSystemId.Camera, tCam);
         }
 
         public void ToggleCameraSmoothing()

@@ -29,11 +29,15 @@ namespace JetCombat.Flight
         [Min(0f)] public float linearDamping = 0.015f;
         [Min(0f)] public float angularDamping = 0.6f;
 
-        [Header("Thrust & Throttle")]
-        [Min(0f)] public float maxThrust = 95000f;
-        [Min(1f)] public float afterburnerThrustMultiplier = 1.55f;
+        [Header("Thrust, Afterburner & Fuel")]
+        [Min(0f)] public float maxThrust = 115000f;
+        [Min(0f)] public float afterburnerThrust = 175000f;
         [Min(0.05f)] public float throttleResponseRate = 0.6f;
         [Range(0.5f, 1f)] public float afterburnerThreshold = 0.98f;
+        [Range(0f, 1f)] public float altitudeThrustLapseExponent = 0.4f;
+        [Min(100f)] public float maxFuel = 3500f;
+        [Min(0f)] public float dryFuelRate = 1.2f;
+        [Min(0f)] public float afterburnerFuelRate = 6.5f;
 
         [Header("Lift & Stall")]
         [Min(0.1f)] public float wingArea = 32f;
@@ -48,6 +52,7 @@ namespace JetCombat.Flight
         [Header("Drag")]
         [Min(0f)] public float baseDragCoefficient = 0.025f;
         [Min(0f)] public float inducedDragFactor = 0.06f;
+        [Min(0f)] public float transonicDragFactor = 0.065f;
         [Min(0f)] public float sideSlipDragFactor = 1.2f;
         [Min(0f)] public float airbrakeDragBonus = 0.14f;
 
