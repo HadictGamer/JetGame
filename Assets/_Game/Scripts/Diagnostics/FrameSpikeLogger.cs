@@ -140,7 +140,15 @@ namespace JetCombat.Diagnostics
         private void OpenWriter()
         {
             if (writer != null) return;
-            writer = new StreamWriter(logFilePath, append: true, Encoding.UTF8, 4096);
+            try
+            {
+                var fs = new FileStream(logFilePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+                writer = new StreamWriter(fs, Encoding.UTF8, 4096);
+            }
+            catch (IOException)
+            {
+                writer = null;
+            }
         }
 
         private void CloseWriter()

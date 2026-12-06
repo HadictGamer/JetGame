@@ -8,10 +8,16 @@ namespace JetCombat.Flight
     {
         [Tooltip("Extra effective AoA degrees provided by this flap setting.")]
         [Min(0f)] public float liftAoABonus;
-        [Tooltip("Turn agility multiplier bonus at low/medium speed.")]
-        [Min(0f)] public float turnAgilityBonus;
+        [Tooltip("Multiplier on aerodynamic lift.")]
+        [Min(0.1f)] public float liftGain;
+        [Tooltip("Multiplier on aerodynamic drag (1.0 = clean, 1.3 = +30% drag).")]
+        [Min(0.1f)] public float dragFactor;
         [Tooltip("Additional drag coefficient for this flap setting.")]
         [Min(0f)] public float dragBonus;
+        [Tooltip("Control authority / agility multiplier (COMBAT = 1.0 = 100%).")]
+        [Range(0.1f, 1.5f)] public float controlAuthority;
+        [Tooltip("Maximum sustained pitch rate (deg/s) for this flap setting.")]
+        [Min(5f)] public float maxPitchRate;
         [Tooltip("Maximum safe airspeed (m/s) for this flap setting.")]
         [Min(0f)] public float maxSpeed;
     }
@@ -73,10 +79,10 @@ namespace JetCombat.Flight
         [Range(0.1f, 0.8f)] public float maxPitchTrim = 0.45f;
 
         [Header("Flaps (Up, Combat, Takeoff, Landing)")]
-        public FlapProfile upFlaps = new FlapProfile { liftAoABonus = 0f, turnAgilityBonus = 0f, dragBonus = 0f, maxSpeed = 999f };
-        public FlapProfile combatFlaps = new FlapProfile { liftAoABonus = 3.5f, turnAgilityBonus = 0.28f, dragBonus = 0.02f, maxSpeed = 175f };
-        public FlapProfile takeoffFlaps = new FlapProfile { liftAoABonus = 6.5f, turnAgilityBonus = 0.12f, dragBonus = 0.05f, maxSpeed = 125f };
-        public FlapProfile landingFlaps = new FlapProfile { liftAoABonus = 9.5f, turnAgilityBonus = 0.05f, dragBonus = 0.11f, maxSpeed = 95f };
+        public FlapProfile upFlaps = new FlapProfile { liftAoABonus = 0f, liftGain = 1.0f, dragFactor = 1.0f, dragBonus = 0f, controlAuthority = 0.55f, maxPitchRate = 33f, maxSpeed = 999f };
+        public FlapProfile combatFlaps = new FlapProfile { liftAoABonus = 3.5f, liftGain = 1.22f, dragFactor = 1.32f, dragBonus = 0.004f, controlAuthority = 1.0f, maxPitchRate = 60f, maxSpeed = 185f };
+        public FlapProfile takeoffFlaps = new FlapProfile { liftAoABonus = 6.5f, liftGain = 1.38f, dragFactor = 1.75f, dragBonus = 0.04f, controlAuthority = 0.70f, maxPitchRate = 40f, maxSpeed = 125f };
+        public FlapProfile landingFlaps = new FlapProfile { liftAoABonus = 9.5f, liftGain = 1.55f, dragFactor = 2.40f, dragBonus = 0.09f, controlAuthority = 0.60f, maxPitchRate = 35f, maxSpeed = 95f };
 
         [Header("Landing Gear & Ground Handling")]
         [Min(0f)] public float gearDragBonus = 0.03f;

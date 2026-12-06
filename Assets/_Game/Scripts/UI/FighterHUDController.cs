@@ -166,7 +166,7 @@ namespace JetCombat.UI
                 if (flightController.PostStallActive) sb.Append(" | POST-STALL");
                 if (flapRefusalTimer > 0f) sb.Append(" | ").Append(flapRefusalText);
                 sb.Append("\nGEAR: ").Append(flightController.GearDeployed ? "DN" : "UP")
-                  .Append(" | FLAPS: ").Append(flapText)
+                  .Append(" | FLAPS: ").Append(flapText).Append(" (").Append(Mathf.RoundToInt(flightController.CurrentFlapAgilityPercent)).Append("%)")
                   .AppendFormat(" | TRIM: {0:+0.00;-0.00;0.00}", flightController.PitchTrim)
                   .Append(" | BRK: ").Append(flightController.AirbrakeActive ? "ON" : "OFF");
                 statusText.SetText(sb);

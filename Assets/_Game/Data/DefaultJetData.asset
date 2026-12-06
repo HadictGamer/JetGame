@@ -49,23 +49,35 @@ MonoBehaviour:
   maxPitchTrim: 0.45
   upFlaps:
     liftAoABonus: 0
-    turnAgilityBonus: 0
+    liftGain: 1
+    dragFactor: 1
     dragBonus: 0
+    controlAuthority: 0.55
+    maxPitchRate: 33
     maxSpeed: 999
   combatFlaps:
     liftAoABonus: 3.5
-    turnAgilityBonus: 0.28
-    dragBonus: 0.02
-    maxSpeed: 175
+    liftGain: 1.22
+    dragFactor: 1.32
+    dragBonus: 0.004
+    controlAuthority: 1
+    maxPitchRate: 60
+    maxSpeed: 185
   takeoffFlaps:
     liftAoABonus: 6.5
-    turnAgilityBonus: 0.12
-    dragBonus: 0.05
+    liftGain: 1.38
+    dragFactor: 1.75
+    dragBonus: 0.04
+    controlAuthority: 0.7
+    maxPitchRate: 40
     maxSpeed: 125
   landingFlaps:
     liftAoABonus: 9.5
-    turnAgilityBonus: 0.05
-    dragBonus: 0.11
+    liftGain: 1.55
+    dragFactor: 2.4
+    dragBonus: 0.09
+    controlAuthority: 0.6
+    maxPitchRate: 35
     maxSpeed: 95
   gearDragBonus: 0.03
   gearTransitionTime: 0.6

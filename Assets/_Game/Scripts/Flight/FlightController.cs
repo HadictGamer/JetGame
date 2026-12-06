@@ -38,6 +38,7 @@ namespace JetCombat.Flight
         public bool AirbrakeActive => currentInput.Airbrake;
         public float PitchTrim { get; private set; }
         public FlapSetting CurrentFlapSetting { get; private set; }
+        public float CurrentFlapAgilityPercent => jetData != null ? jetData.GetFlapProfile(CurrentFlapSetting).controlAuthority * 100f : 100f;
         public bool PostStallActive { get; private set; }
         public float PitchRateDeg { get; private set; }
         public float TurnRateDeg { get; private set; }
@@ -260,17 +261,17 @@ namespace JetCombat.Flight
             }
 
             float forwardFactor = Mathf.Clamp01(forwardSpeed / Mathf.Max(Speed, 0.1f));
-            float liftMagnitude = dynamicPressure * jetData.wingArea * liftCoeff * forwardFactor;
+            float liftMagnitude = dynamicPressure * jetData.wingArea * liftCoeff * Mathf.Max(0.1f, flapProfile.liftGain) * forwardFactor;
             rb.AddForce(transform.up * liftMagnitude, ForceMode.Force);
 
-            // Drag: parasitic + induced + transonic wave drag + systems + high-AoA post-stall drag
+            // Drag: parasitic + induced + transonic wave drag scaled by flap dragFactor + flap/systems drag
             float machDiff = (MachNumber - 1.02f) / 0.14f;
             float transonicWaveDrag = jetData.transonicDragFactor * Mathf.Exp(-machDiff * machDiff)
                                       + 0.015f * Mathf.Clamp01(MachNumber - 1.0f);
 
-            float dragCoeff = jetData.baseDragCoefficient
+            float dragCoeff = (jetData.baseDragCoefficient
                             + jetData.inducedDragFactor * liftCoeff * liftCoeff
-                            + transonicWaveDrag
+                            + transonicWaveDrag) * Mathf.Max(0.1f, flapProfile.dragFactor)
                             + flapProfile.dragBonus;
             if (currentInput.Airbrake) dragCoeff += jetData.airbrakeDragBonus;
             if (gearDeployed) dragCoeff += jetData.gearDragBonus;
@@ -291,7 +292,7 @@ namespace JetCombat.Flight
         {
             if (!jetData.supportsPostStallManeuvers) return false;
             if (throttle < jetData.postStallMinThrottle) return false;
-            if (CurrentFlapSetting != FlapSetting.Up && CurrentFlapSetting != FlapSetting.Combat) return false;
+            if (CurrentFlapSetting != FlapSetting.Combat) return false;
 
             bool inSpeedWindow = Speed >= jetData.postStallMinSpeed && Speed <= jetData.postStallMaxSpeed;
             bool pullingHard = Mathf.Abs(currentInput.Pitch) >= jetData.postStallPitchPullThreshold;
@@ -310,13 +311,13 @@ namespace JetCombat.Flight
             float overspeedRatio = Mathf.Max(0f, Speed - jetData.cornerSpeed) / Mathf.Max(jetData.cornerSpeed, 1f);
             float cornerFactor = 1f / (1f + overspeedRatio * jetData.highSpeedStiffness * 2f);
 
-            // Flaps & thrust contribution to turn agility
-            float flapTurnBonus = 1f + flapProfile.turnAgilityBonus * Mathf.Clamp01(1f - overspeedRatio);
+            // Flap control authority & sustained pitch rate limit (UP ~55%, COMBAT = 100%)
+            float flapAuth = Mathf.Lerp(flapProfile.controlAuthority, 1f, Mathf.Clamp01(overspeedRatio * 0.5f));
             float thrustBonus = 1f + throttle * 0.1f;
 
-            float pitchAuthority = airspeedSqAuthority * cornerFactor * flapTurnBonus * thrustBonus;
-            float rollAuthority = airspeedSqAuthority * Mathf.Lerp(1f, cornerFactor, 0.5f);
-            float yawAuthority = airspeedSqAuthority * cornerFactor;
+            float pitchAuthority = airspeedSqAuthority * cornerFactor * flapAuth * thrustBonus;
+            float rollAuthority = airspeedSqAuthority * Mathf.Lerp(1f, cornerFactor, 0.5f) * Mathf.Lerp(0.75f, 1f, flapProfile.controlAuthority);
+            float yawAuthority = airspeedSqAuthority * cornerFactor * flapAuth;
 
             if (IsStalling && !PostStallActive)
             {
@@ -330,8 +331,19 @@ namespace JetCombat.Flight
             AileronDeflection = Mathf.Clamp(currentInput.Roll, -1f, 1f);
             RudderDeflection = Mathf.Clamp(currentInput.Yaw, -1f, 1f);
 
+            // Enforce per-flap maxPitchRate when not in PostStallActive
+            float pitchRateScale = 1f;
+            if (!PostStallActive && flapProfile.maxPitchRate > 1f)
+            {
+                float localPitchRate = transform.InverseTransformDirection(rb.angularVelocity).x * Mathf.Rad2Deg;
+                if (Mathf.Sign(ElevatorDeflection) == Mathf.Sign(localPitchRate))
+                {
+                    pitchRateScale = Mathf.Clamp01((flapProfile.maxPitchRate - Mathf.Abs(localPitchRate)) / Mathf.Max(flapProfile.maxPitchRate * 0.25f, 1f));
+                }
+            }
+
             Vector3 aeroTorque = new Vector3(
-                ElevatorDeflection * jetData.elevatorAuthority * pitchAuthority,
+                ElevatorDeflection * jetData.elevatorAuthority * pitchAuthority * pitchRateScale,
                 RudderDeflection * jetData.rudderAuthority * yawAuthority,
                 -AileronDeflection * jetData.aileronAuthority * rollAuthority
             );
