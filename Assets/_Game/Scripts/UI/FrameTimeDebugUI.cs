@@ -1,3 +1,4 @@
+using JetCombat.Camera;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -5,10 +6,11 @@ using UnityEngine.InputSystem;
 namespace JetCombat.UI
 {
     /// <summary>
-    /// Debug overlay toggled with F1 that displays smoothed frame time (ms), FPS, and VSync state.
+    /// Debug overlay toggled with F1 that displays smoothed frame time (ms), FPS, VSync, and camera smoothing state.
     /// </summary>
     public class FrameTimeDebugUI : MonoBehaviour
     {
+        [SerializeField] private JetCameraController cameraController;
         [SerializeField] private GameObject panelRoot;
         [SerializeField] private TMP_Text frameTimeText;
         [SerializeField] private bool startVisible;
@@ -38,8 +40,9 @@ namespace JetCombat.UI
             smoothedDeltaTime = Mathf.Lerp(smoothedDeltaTime, dt, 0.1f);
             float ms = smoothedDeltaTime * 1000f;
             float fps = smoothedDeltaTime > 0.0001f ? 1f / smoothedDeltaTime : 0f;
+            string camSmooth = cameraController != null ? (cameraController.CameraSmoothingEnabled ? "ON" : "OFF") : "N/A";
 
-            frameTimeText.text = $"FRAME: {ms:0.00} ms ({fps:0} FPS) | VSYNC: {QualitySettings.vSyncCount} | FIXED: {Time.fixedDeltaTime * 1000f:0.0} ms";
+            frameTimeText.text = $"FRAME: {ms:0.00} ms ({fps:0} FPS) | VSYNC: {QualitySettings.vSyncCount} | CamSmooth [F2]: {camSmooth}";
         }
 
         public void Toggle()

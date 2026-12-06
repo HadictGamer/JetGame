@@ -26,17 +26,56 @@ MonoBehaviour:
   stallAoA: 22
   stallLiftFactor: 0.3
   stallPitchDownTorque: 45000
+  stallControlMultiplier: 0.35
   baseDragCoefficient: 0.025
   inducedDragFactor: 0.06
   sideSlipDragFactor: 1.2
   airbrakeDragBonus: 0.14
-  flapsLiftAoABonus: 6
-  flapsDragBonus: 0.045
+  elevatorAuthority: 105000
+  aileronAuthority: 140000
+  rudderAuthority: 45000
+  referenceControlSpeed: 120
+  cornerSpeed: 135
+  highSpeedStiffness: 0.55
+  minGroundControlAuthority: 0.04
+  trimStepRate: 0.25
+  maxPitchTrim: 0.45
+  upFlaps:
+    liftAoABonus: 0
+    turnAgilityBonus: 0
+    dragBonus: 0
+    maxSpeed: 999
+  combatFlaps:
+    liftAoABonus: 3.5
+    turnAgilityBonus: 0.28
+    dragBonus: 0.02
+    maxSpeed: 175
+  takeoffFlaps:
+    liftAoABonus: 6.5
+    turnAgilityBonus: 0.12
+    dragBonus: 0.05
+    maxSpeed: 125
+  landingFlaps:
+    liftAoABonus: 9.5
+    turnAgilityBonus: 0.05
+    dragBonus: 0.11
+    maxSpeed: 95
+  flapOverspeedDamageDelay: 1.5
   gearDragBonus: 0.03
   gearTransitionTime: 0.6
-  pitchTorque: 95000
-  rollTorque: 135000
-  yawTorque: 42000
-  referenceControlSpeed: 120
-  minControlAuthority: 0.12
-  weathervaneTorque: 25000
+  brakeForce: 58000
+  steerAngle: 35
+  sidewaysTyreGrip: 12
+  stabilityAssistStrength: 0.15
+  pitchRateDamping: 38000
+  rollRateDamping: 42000
+  yawRateDamping: 32000
+  supportsPostStallManeuvers: 1
+  postStallMinSpeed: 45
+  postStallMaxSpeed: 140
+  postStallMinThrottle: 0.6
+  postStallPitchPullThreshold: 0.85
+  postStallHighAoADragBonus: 0.5
+  thrustVectoringPitchTorque: 78000
+  thrustVectoringRollTorque: 52000
+  thrustVectoringYawTorque: 38000

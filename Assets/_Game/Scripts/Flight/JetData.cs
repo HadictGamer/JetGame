@@ -72,9 +72,15 @@ namespace JetCombat.Flight
         public FlapProfile landingFlaps = new FlapProfile { liftAoABonus = 9.5f, turnAgilityBonus = 0.05f, dragBonus = 0.11f, maxSpeed = 95f };
         [Min(0.1f)] public float flapOverspeedDamageDelay = 1.5f;
 
-        [Header("Landing Gear")]
+        [Header("Landing Gear & Ground Handling")]
         [Min(0f)] public float gearDragBonus = 0.03f;
         [Min(0.1f)] public float gearTransitionTime = 0.6f;
+        [Tooltip("Wheel braking force in Newtons (58,000 N stops a 10,000 kg landing roll in ~600 m).")]
+        [Min(0f)] public float brakeForce = 58000f;
+        [Tooltip("Maximum nose-wheel steering angle in degrees (fades out above 60 km/h).")]
+        [Range(0f, 60f)] public float steerAngle = 35f;
+        [Tooltip("Sideways tyre grip strength (1/s) while grounded.")]
+        [Min(0f)] public float sidewaysTyreGrip = 12f;
 
         [Header("Light Stability Assist (Fades at High AoA)")]
         [Range(0f, 1f)] public float stabilityAssistStrength = 0.15f;

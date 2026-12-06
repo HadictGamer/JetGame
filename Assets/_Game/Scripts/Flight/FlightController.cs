@@ -104,6 +104,7 @@ namespace JetCombat.Flight
             ApplyAerodynamics(velocity, localVelocity, forwardSpeed, activeFlapProfile);
             ApplyControlTorques(forwardSpeed, activeFlapProfile);
             ApplyLightStabilityAssist();
+            ApplyGroundHandling(velocity, localVelocity, forwardSpeed, dt);
         }
 
         private void UpdateThrottle(float dt)
@@ -319,6 +320,50 @@ namespace JetCombat.Flight
             ) * assist;
 
             rb.AddRelativeTorque(dampingTorque, ForceMode.Force);
+        }
+
+        private void ApplyGroundHandling(Vector3 velocity, Vector3 localVelocity, float forwardSpeed, float dt)
+        {
+            if (!gearDeployed || dt <= 0f) return;
+
+            // Start raycast just below the fuselage belly so it never hits the jet's own collider.
+            Vector3 rayOrigin = transform.position - transform.up * 0.55f;
+            if (!Physics.Raycast(rayOrigin, Vector3.down, 1.35f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                return;
+            }
+
+            // Strong sideways tyre grip so the jet tracks where the nose points on the ground.
+            float lateralSpeed = localVelocity.x;
+            float maxLateralStop = Mathf.Abs(lateralSpeed) * rb.mass / dt;
+            float lateralGripMag = Mathf.Min(maxLateralStop, Mathf.Abs(lateralSpeed) * rb.mass * jetData.sidewaysTyreGrip);
+            rb.AddForce(-transform.right * (Mathf.Sign(lateralSpeed) * lateralGripMag), ForceMode.Force);
+
+            // Sharp nose-wheel steering that fades out above 60 km/h.
+            float speedKmh = Speed * 3.6f;
+            float steerFade = 1f - Mathf.InverseLerp(35f, 65f, speedKmh);
+            if (steerFade > 0.001f && Mathf.Abs(currentInput.Yaw) > 0.01f && Mathf.Abs(forwardSpeed) > 0.5f)
+            {
+                float steerSign = Mathf.Sign(forwardSpeed);
+                float steerRad = currentInput.Yaw * jetData.steerAngle * Mathf.Deg2Rad * steerFade * steerSign;
+                float targetYawRate = (Mathf.Abs(forwardSpeed) / 4.5f) * Mathf.Sin(steerRad);
+                float currentYawRate = Vector3.Dot(rb.angularVelocity, transform.up);
+                float yawTorque = (targetYawRate - currentYawRate) * rb.inertiaTensor.y / dt;
+                rb.AddRelativeTorque(Vector3.up * Mathf.Clamp(yawTorque, -120000f, 120000f), ForceMode.Force);
+            }
+
+            // Wheel brakes (Airbrake / B key while grounded).
+            if (currentInput.Airbrake && Speed > 0.05f)
+            {
+                Vector3 horizVel = new Vector3(velocity.x, 0f, velocity.z);
+                float horizSpeed = horizVel.magnitude;
+                if (horizSpeed > 0.05f)
+                {
+                    float maxStopForce = horizSpeed * rb.mass / dt;
+                    float appliedBrake = Mathf.Min(jetData.brakeForce, maxStopForce);
+                    rb.AddForce(-horizVel.normalized * appliedBrake, ForceMode.Force);
+                }
+            }
         }
     }
 }

@@ -15,6 +15,8 @@ namespace JetCombat.Input
         [SerializeField] private MouseAimController mouseAimController;
         [SerializeField] private bool invertPitch;
         [SerializeField] private bool mouseAimEnabled;
+        [Tooltip("Time in seconds to ramp stick inputs (pitch, roll, yaw) from 0 to 1 so torque never steps.")]
+        [SerializeField, Min(0f)] private float stickInputRampTime = 0.1f;
 
         private FlightController boundJet;
         private UnityEngine.Camera aimCamera;
@@ -36,6 +38,9 @@ namespace JetCombat.Input
 
         private FlapSetting requestedFlaps = FlapSetting.Up;
         private bool suppressMouseAim;
+        private float smoothedPitch;
+        private float smoothedRoll;
+        private float smoothedYaw;
 
         public bool MouseAimEnabled => mouseAimEnabled;
         public Vector2 MouseAimScreenPosition => mouseAimController != null
@@ -163,11 +168,16 @@ namespace JetCombat.Input
                 if (Mathf.Abs(yaw) < 0.05f) yaw = mYaw;
             }
 
+            float rampRate = stickInputRampTime > 0.001f ? Time.deltaTime / stickInputRampTime : 100f;
+            smoothedPitch = Mathf.MoveTowards(smoothedPitch, pitch, rampRate);
+            smoothedRoll = Mathf.MoveTowards(smoothedRoll, roll, rampRate);
+            smoothedYaw = Mathf.MoveTowards(smoothedYaw, yaw, rampRate);
+
             FlightControlInput controlInput = new FlightControlInput
             {
-                Pitch = pitch,
-                Roll = roll,
-                Yaw = yaw,
+                Pitch = smoothedPitch,
+                Roll = smoothedRoll,
+                Yaw = smoothedYaw,
                 ThrottleDelta = throttleAction.ReadValue<float>(),
                 TrimDelta = pitchTrimAction != null ? pitchTrimAction.ReadValue<float>() : 0f,
                 Airbrake = airbrakeAction.IsPressed(),

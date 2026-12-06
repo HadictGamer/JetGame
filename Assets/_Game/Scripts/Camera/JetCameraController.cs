@@ -41,9 +41,11 @@ namespace JetCombat.Camera
         private Quaternion smoothedFreeRotation = Quaternion.identity;
         private float freeYaw;
         private float freePitch = 15f;
+        private bool cameraSmoothingEnabled = true;
 
         public CameraMode CurrentMode => currentMode;
         public bool IsFreeLookActive => currentMode == CameraMode.FreeLook;
+        public bool CameraSmoothingEnabled => cameraSmoothingEnabled;
 
         private void Awake()
         {
@@ -98,6 +100,11 @@ namespace JetCombat.Camera
 
         private void LateUpdate()
         {
+            if (Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame)
+            {
+                ToggleCameraSmoothing();
+            }
+
             if (flightController == null || cameraPivot == null) return;
 
             // Copy jet's interpolated transform position exactly with zero position damping.
@@ -118,12 +125,24 @@ namespace JetCombat.Camera
             }
         }
 
+        public void ToggleCameraSmoothing()
+        {
+            cameraSmoothingEnabled = !cameraSmoothingEnabled;
+        }
+
         private void UpdateChaseCamera()
         {
             if (chaseCamera == null || cameraData == null) return;
 
-            float t = 1f - Mathf.Exp(-cameraData.chaseRotationSmoothSpeed * Time.deltaTime);
-            smoothedChaseRotation = Quaternion.Slerp(smoothedChaseRotation, flightController.transform.rotation, t);
+            if (cameraSmoothingEnabled)
+            {
+                float t = 1f - Mathf.Exp(-cameraData.chaseRotationSmoothSpeed * Time.deltaTime);
+                smoothedChaseRotation = Quaternion.Slerp(smoothedChaseRotation, flightController.transform.rotation, t);
+            }
+            else
+            {
+                smoothedChaseRotation = flightController.transform.rotation;
+            }
 
             Vector3 localOffset = cameraData.chaseLocalOffset;
             Vector3 worldPos = cameraPivot.position + smoothedChaseRotation * localOffset;
@@ -155,8 +174,15 @@ namespace JetCombat.Camera
             }
 
             Quaternion targetRot = Quaternion.Euler(freePitch, freeYaw, 0f);
-            float t = 1f - Mathf.Exp(-cameraData.freeLookRotationSmoothSpeed * Time.deltaTime);
-            smoothedFreeRotation = Quaternion.Slerp(smoothedFreeRotation, targetRot, t);
+            if (cameraSmoothingEnabled)
+            {
+                float t = 1f - Mathf.Exp(-cameraData.freeLookRotationSmoothSpeed * Time.deltaTime);
+                smoothedFreeRotation = Quaternion.Slerp(smoothedFreeRotation, targetRot, t);
+            }
+            else
+            {
+                smoothedFreeRotation = targetRot;
+            }
 
             Vector3 worldPos = cameraPivot.position - (smoothedFreeRotation * Vector3.forward) * cameraData.freeLookRadius;
             freeLookCamera.transform.SetPositionAndRotation(worldPos, smoothedFreeRotation);

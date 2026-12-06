@@ -45,8 +45,8 @@ namespace JetCombat.Flight
         public Vector3 slideDirectionAxis = Vector3.back;
 
         [Header("Slide Distance Per Setting (m)")]
-        [Min(0f)] public float combatSlideDistance = 0.22f;
-        [Min(0f)] public float takeoffSlideDistance = 0.42f;
+        [Min(0f)] public float combatSlideDistance = 0.28f;
+        [Min(0f)] public float takeoffSlideDistance = 0.45f;
         [Min(0f)] public float landingSlideDistance = 0.62f;
 
         [Header("Tilt Angle Per Setting (deg)")]
@@ -55,24 +55,46 @@ namespace JetCombat.Flight
         [Range(0f, 60f)] public float landingTiltAngle = 38f;
 
         [Header("Hinge & Smoothing")]
+        [Tooltip("Offset added to the mesh-derived front-edge hinge point in flap local space.")]
+        public Vector3 hingeOffset = Vector3.zero;
         public Vector3 hingeAxis = Vector3.right;
         public bool invert = true;
         [Min(0.5f)] public float speed = 6f;
 
         private Vector3 baseLocalPosition;
         private Quaternion baseLocalRotation;
+        private Vector3 computedHingeLocal;
+        private float flapWidth = 1.6f;
         private float currentSlide;
         private float currentTilt;
         private bool initialized;
 
         public void Initialize()
         {
-            if (flap != null)
+            if (flap == null) return;
+
+            baseLocalPosition = flap.localPosition;
+            baseLocalRotation = flap.localRotation;
+            computedHingeLocal = ComputeMeshFrontEdgeLocal();
+            initialized = true;
+        }
+
+        private Vector3 ComputeMeshFrontEdgeLocal()
+        {
+            var mf = flap.GetComponentInChildren<MeshFilter>();
+            if (mf == null || mf.sharedMesh == null)
             {
-                baseLocalPosition = flap.localPosition;
-                baseLocalRotation = flap.localRotation;
-                initialized = true;
+                return hingeOffset;
             }
+
+            Bounds b = mf.sharedMesh.bounds;
+            Transform meshTf = mf.transform;
+            Vector3 localCenter = meshTf == flap ? b.center : flap.InverseTransformPoint(meshTf.TransformPoint(b.center));
+            Vector3 scaledExtents = Vector3.Scale(b.extents, meshTf == flap ? Vector3.one : meshTf.localScale);
+            flapWidth = Mathf.Max(0.4f, scaledExtents.x * 2f);
+
+            // Front edge of the flap mesh (+Z) is the hinge line at the wing's trailing edge.
+            return new Vector3(localCenter.x, localCenter.y, localCenter.z + scaledExtents.z) + hingeOffset;
         }
 
         public void UpdateFlap(FlapSetting setting, bool damaged, float deltaTime)
@@ -84,22 +106,54 @@ namespace JetCombat.Flight
             float targetSlide = GetSlideDistance(effective);
             float targetTilt = GetTiltAngle(effective);
 
-            // Slide backward first before tilting down; un-tilt before tucking flush on retraction.
-            currentSlide = Mathf.Lerp(currentSlide, targetSlide, deltaTime * speed);
-            float slideFraction = landingSlideDistance > 0.001f ? Mathf.Clamp01(currentSlide / landingSlideDistance) : 1f;
-            float tiltGate = effective == FlapSetting.Up
-                ? Mathf.InverseLerp(0.1f, 0.5f, slideFraction)
-                : Mathf.InverseLerp(0.15f, 0.65f, slideFraction);
-
-            float gatedTargetTilt = targetTilt * tiltGate;
-            currentTilt = Mathf.Lerp(currentTilt, gatedTargetTilt, deltaTime * speed * 1.15f);
+            // Two-stage Fowler motion:
+            // 1) Extending: slide backward out of the wing chord first; only tilt once slid clear.
+            // 2) Retracting: un-tilt back to 0° first; only slide forward flush once flat.
+            if (targetTilt > currentTilt)
+            {
+                currentSlide = Mathf.MoveTowards(currentSlide, targetSlide, deltaTime * speed * 0.35f);
+                bool clearOfWing = targetSlide <= 0.001f || currentSlide >= targetSlide * 0.92f;
+                if (clearOfWing)
+                {
+                    currentTilt = Mathf.MoveTowards(currentTilt, targetTilt, deltaTime * speed * 18f);
+                }
+            }
+            else
+            {
+                currentTilt = Mathf.MoveTowards(currentTilt, targetTilt, deltaTime * speed * 18f);
+                if (currentTilt <= 1.5f || targetSlide > 0.001f)
+                {
+                    currentSlide = Mathf.MoveTowards(currentSlide, targetSlide, deltaTime * speed * 0.35f);
+                }
+            }
 
             Vector3 slideDir = slideDirectionAxis.sqrMagnitude > 0.0001f ? slideDirectionAxis.normalized : Vector3.back;
-            flap.localPosition = baseLocalPosition + slideDir * currentSlide;
+            Vector3 slideOffset = baseLocalRotation * (slideDir * currentSlide);
 
             float sign = invert ? -1f : 1f;
             Vector3 axis = hingeAxis.sqrMagnitude > 0.0001f ? hingeAxis.normalized : Vector3.right;
-            flap.localRotation = baseLocalRotation * Quaternion.AngleAxis(currentTilt * sign, axis);
+            Quaternion tiltRot = Quaternion.AngleAxis(currentTilt * sign, axis);
+
+            // Rotate strictly around the mesh-derived hinge point so the front edge never dips below the wing.
+            flap.localRotation = baseLocalRotation * tiltRot;
+            flap.localPosition = baseLocalPosition + slideOffset + baseLocalRotation * (computedHingeLocal - tiltRot * computedHingeLocal);
+        }
+
+        public void DrawGizmos()
+        {
+            if (flap == null) return;
+
+            Vector3 hingeLocal = initialized ? computedHingeLocal : ComputeMeshFrontEdgeLocal();
+            Vector3 hingeWorld = flap.TransformPoint(hingeLocal);
+            Vector3 axisWorld = flap.TransformDirection(hingeAxis.sqrMagnitude > 0.0001f ? hingeAxis.normalized : Vector3.right);
+            Vector3 slideWorld = flap.TransformDirection(slideDirectionAxis.sqrMagnitude > 0.0001f ? slideDirectionAxis.normalized : Vector3.back);
+
+            Gizmos.color = Color.yellow;
+            Gizmos.DrawLine(hingeWorld - axisWorld * (flapWidth * 0.5f), hingeWorld + axisWorld * (flapWidth * 0.5f));
+            Gizmos.DrawSphere(hingeWorld, 0.04f);
+
+            Gizmos.color = Color.cyan;
+            Gizmos.DrawRay(hingeWorld, slideWorld * landingSlideDistance);
         }
 
         private float GetSlideDistance(FlapSetting setting)
@@ -205,6 +259,12 @@ namespace JetCombat.Flight
             rudder.UpdateDeflection(flightController.RudderDeflection, dt);
             flapLeft.UpdateFlap(flightController.CurrentFlapSetting, flightController.FlapsDamaged, dt);
             flapRight.UpdateFlap(flightController.CurrentFlapSetting, flightController.FlapsDamaged, dt);
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            flapLeft.DrawGizmos();
+            flapRight.DrawGizmos();
         }
     }
 }

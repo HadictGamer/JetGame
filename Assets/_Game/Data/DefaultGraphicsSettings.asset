@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: afb09b05bef4d5c47a86e612a0e195b9, type: 3}
+  m_Name: DefaultGraphicsSettings
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Settings.GraphicsSettingsData
+  low:
+    treeDistance: 1500
+    detailObjectDistance: 100
+    detailObjectDensity: 0.35
+    treeBillboardDistance: 90
+    terrainPixelError: 14
+    shadowDistance: 80
+  medium:
+    treeDistance: 2500
+    detailObjectDistance: 250
+    detailObjectDensity: 0.7
+    treeBillboardDistance: 180
+    terrainPixelError: 8
+    shadowDistance: 150
+  high:
+    treeDistance: 3500
+    detailObjectDistance: 400
+    detailObjectDensity: 0.9
+    treeBillboardDistance: 280
+    terrainPixelError: 5
+    shadowDistance: 250
+  ultra:
+    treeDistance: 5000
+    detailObjectDistance: 600
+    detailObjectDensity: 1
+    treeBillboardDistance: 400
+    terrainPixelError: 3
+    shadowDistance: 400
