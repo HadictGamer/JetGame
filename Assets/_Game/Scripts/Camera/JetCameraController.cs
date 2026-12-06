@@ -42,6 +42,9 @@ namespace JetCombat.Camera
         private float freeYaw;
         private float freePitch = 15f;
         private bool cameraSmoothingEnabled = true;
+        private float shakeTimer;
+        private float shakeDuration;
+        private float shakeIntensity;
 
         public CameraMode CurrentMode => currentMode;
         public bool IsFreeLookActive => currentMode == CameraMode.FreeLook;
@@ -130,6 +133,23 @@ namespace JetCombat.Camera
             cameraSmoothingEnabled = !cameraSmoothingEnabled;
         }
 
+        public void TriggerShake(float intensity, float duration)
+        {
+            if (currentMode == CameraMode.Cockpit) return;
+            shakeIntensity = Mathf.Max(shakeIntensity, intensity);
+            shakeDuration = Mathf.Max(duration, 0.05f);
+            shakeTimer = shakeDuration;
+        }
+
+        private Vector3 GetShakeOffset()
+        {
+            if (shakeTimer <= 0f || currentMode == CameraMode.Cockpit) return Vector3.zero;
+
+            shakeTimer = Mathf.Max(0f, shakeTimer - Time.deltaTime);
+            float falloff = shakeDuration > 0f ? shakeTimer / shakeDuration : 0f;
+            return Random.insideUnitSphere * (shakeIntensity * falloff);
+        }
+
         private void UpdateChaseCamera()
         {
             if (chaseCamera == null || cameraData == null) return;
@@ -145,7 +165,7 @@ namespace JetCombat.Camera
             }
 
             Vector3 localOffset = cameraData.chaseLocalOffset;
-            Vector3 worldPos = cameraPivot.position + smoothedChaseRotation * localOffset;
+            Vector3 worldPos = cameraPivot.position + smoothedChaseRotation * localOffset + GetShakeOffset();
             Quaternion worldRot = smoothedChaseRotation * Quaternion.Euler(cameraData.chasePitchOffsetDeg, 0f, 0f);
 
             chaseCamera.transform.SetPositionAndRotation(worldPos, worldRot);
@@ -184,7 +204,7 @@ namespace JetCombat.Camera
                 smoothedFreeRotation = targetRot;
             }
 
-            Vector3 worldPos = cameraPivot.position - (smoothedFreeRotation * Vector3.forward) * cameraData.freeLookRadius;
+            Vector3 worldPos = cameraPivot.position - (smoothedFreeRotation * Vector3.forward) * cameraData.freeLookRadius + GetShakeOffset();
             freeLookCamera.transform.SetPositionAndRotation(worldPos, smoothedFreeRotation);
         }
 

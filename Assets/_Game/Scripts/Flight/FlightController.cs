@@ -21,6 +21,7 @@ namespace JetCombat.Flight
 
         public JetData Data => jetData;
         public float Speed { get; private set; }
+        public float MachNumber { get; private set; }
         public float Altitude { get; private set; }
         public float Throttle => throttle;
         public bool AfterburnerActive { get; private set; }
@@ -180,6 +181,10 @@ namespace JetCombat.Flight
 
             Vector3 feltAccel = acceleration - Physics.gravity;
             GForce = Vector3.Dot(feltAccel, transform.up) / 9.81f;
+
+            float tempKelvin = Mathf.Max(216.65f, 288.15f - 0.0065f * Mathf.Max(0f, Altitude));
+            float speedOfSound = 20.05f * Mathf.Sqrt(tempKelvin);
+            MachNumber = speedOfSound > 0.1f ? Speed / speedOfSound : 0f;
         }
 
         private void ApplyThrust()

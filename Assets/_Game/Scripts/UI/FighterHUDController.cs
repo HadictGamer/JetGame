@@ -91,7 +91,7 @@ namespace JetCombat.UI
             if (airspeedText != null)
             {
                 float knots = flightController.Speed * 1.94384f;
-                airspeedText.text = $"SPD\n{flightController.Speed:0} m/s\n{knots:0} kts";
+                airspeedText.text = $"SPD\n{flightController.Speed:0} m/s\n{knots:0} kts\nM {flightController.MachNumber:0.00}";
             }
 
             if (altitudeText != null)

@@ -1,6 +1,7 @@
 using JetCombat.Camera;
 using JetCombat.Flight;
 using JetCombat.UI;
+using JetCombat.VFX;
 using UnityEngine;
 
 namespace JetCombat.Input
@@ -21,6 +22,9 @@ namespace JetCombat.Input
         [SerializeField] private FlightController initialJet;
         [SerializeField] private Transform initialCockpitAnchor;
 
+        private FlightController boundJet;
+        private SonicBoomController boundSonicBoom;
+
         private void Start()
         {
             if (initialJet != null)
@@ -29,12 +33,34 @@ namespace JetCombat.Input
             }
         }
 
+        private void OnDisable()
+        {
+            if (boundSonicBoom != null)
+            {
+                boundSonicBoom.OnSonicBoom -= HandleSonicBoom;
+                boundSonicBoom = null;
+            }
+        }
+
         public void BindJet(FlightController jet, Transform cockpitAnchor)
         {
+            if (boundSonicBoom != null)
+            {
+                boundSonicBoom.OnSonicBoom -= HandleSonicBoom;
+                boundSonicBoom = null;
+            }
+
+            boundJet = jet;
             if (jet == null)
             {
                 UnbindJet();
                 return;
+            }
+
+            boundSonicBoom = jet.GetComponent<SonicBoomController>();
+            if (boundSonicBoom != null)
+            {
+                boundSonicBoom.OnSonicBoom += HandleSonicBoom;
             }
 
             if (cockpitAnchor == null)
@@ -60,9 +86,23 @@ namespace JetCombat.Input
 
         public void UnbindJet()
         {
+            if (boundSonicBoom != null)
+            {
+                boundSonicBoom.OnSonicBoom -= HandleSonicBoom;
+                boundSonicBoom = null;
+            }
+            boundJet = null;
             if (playerInput != null) playerInput.Unbind();
             if (cameraController != null) cameraController.Unbind();
             if (hudController != null) hudController.Unbind();
+        }
+
+        private void HandleSonicBoom(float intensity, float duration)
+        {
+            if (cameraController != null)
+            {
+                cameraController.TriggerShake(intensity, duration);
+            }
         }
     }
 }
