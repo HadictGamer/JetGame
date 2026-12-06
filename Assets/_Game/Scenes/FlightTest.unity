@@ -932,7 +932,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2420702758567338899, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.32
+      value: 1.88
       objectReference: {fileID: 0}
     - target: {fileID: 2420702758567338899, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
       propertyPath: m_LocalPosition.z
@@ -988,7 +988,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Flight.FlightController
 --- !u!4 &52376261 stripped
 Transform:
-  m_CorrespondingSourceObject: {fileID: 3497926508115111282, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+  m_CorrespondingSourceObject: {fileID: 6821524589290642145, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
   m_PrefabInstance: {fileID: 52376259}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &92387231
