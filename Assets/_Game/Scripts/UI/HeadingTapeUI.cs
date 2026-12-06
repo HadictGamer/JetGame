@@ -9,10 +9,16 @@ namespace JetCombat.UI
     /// </summary>
     public class HeadingTapeUI : MonoBehaviour
     {
-        [SerializeField] private FlightController flightController;
         [SerializeField] private RectTransform tapeContent;
         [SerializeField] private TMP_Text headingText;
         [SerializeField] private float pixelsPerDegree = 4f;
+
+        private FlightController flightController;
+
+        public void Bind(FlightController jet)
+        {
+            flightController = jet;
+        }
 
         private void Update()
         {
@@ -22,7 +28,6 @@ namespace JetCombat.UI
 
             if (tapeContent != null)
             {
-                // Tape content is centered at 0° with duplicate wrap range [-180, 540].
                 tapeContent.anchoredPosition = new Vector2(-heading * pixelsPerDegree, tapeContent.anchoredPosition.y);
             }
 

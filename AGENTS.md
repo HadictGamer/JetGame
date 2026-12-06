@@ -8,3 +8,11 @@
 - Do only the task asked. Do not rewrite working systems without asking
 - After changes, check the Unity console and fix all errors
 - End each task by telling me how to test it
+- Multiplayer is planned: never assume there is only one player jet
+- Damage is per component, never a single health bar.
+- Every graphics feature (shadows, reflections, fog, clouds, effects, view distance) reads its level from one GraphicsSettings manager with Low, Medium, High and Ultra
+- Never allocate memory every frame in Update; pool bullets, missiles, flares and effects
+- All flight input goes through one interface (IFlightInput) so control schemes can be swapped
+- Target: 60 FPS at 1080p on a GTX 1650 with 16 GB RAM on Medium
+- Slow-motion replays are local only and never change game time for other players
+- Flight stability assist stays small; the player has the most control.

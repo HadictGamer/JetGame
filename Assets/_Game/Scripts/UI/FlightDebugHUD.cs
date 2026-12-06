@@ -30,7 +30,7 @@ namespace JetCombat.UI
                 flightController.IsStalling ? " [STALL!]" : string.Empty);
             sb.AppendFormat("SYS : GEAR {0} | FLAPS {1} | BRK {2}",
                 flightController.GearDeployed ? "DN" : "UP",
-                flightController.FlapsDeployed ? "ON" : "OFF",
+                flightController.CurrentFlapSetting.ToString().ToUpperInvariant(),
                 flightController.AirbrakeActive ? "ON" : "OFF");
 
             readoutText.text = sb.ToString();

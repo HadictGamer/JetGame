@@ -3,7 +3,7 @@ using UnityEngine;
 namespace JetCombat.Input
 {
     /// <summary>
-    /// Computes normalized pitch, roll, and yaw commands to steer an aircraft toward a screen-space aim point.
+    /// Computes normalized pitch, roll, and yaw commands to steer a target aircraft toward a screen-space aim point.
     /// </summary>
     public class MouseAimController : MonoBehaviour
     {
@@ -17,6 +17,7 @@ namespace JetCombat.Input
         public Vector2 AimScreenPosition { get; private set; }
 
         public void ComputeSteering(
+            Transform aircraft,
             Vector2 pointerScreenPos,
             UnityEngine.Camera cam,
             out float pitch,
@@ -27,7 +28,7 @@ namespace JetCombat.Input
                 Mathf.Clamp(pointerScreenPos.x, 0f, Screen.width),
                 Mathf.Clamp(pointerScreenPos.y, 0f, Screen.height));
 
-            if (cam == null)
+            if (aircraft == null || cam == null)
             {
                 pitch = 0f;
                 roll = 0f;
@@ -36,7 +37,7 @@ namespace JetCombat.Input
             }
 
             Ray aimRay = cam.ScreenPointToRay(AimScreenPosition);
-            Vector3 localTarget = transform.InverseTransformDirection(aimRay.direction);
+            Vector3 localTarget = aircraft.InverseTransformDirection(aimRay.direction);
 
             float forwardRef = Mathf.Max(localTarget.z, 0.05f);
             float yawErrorDeg = Mathf.Atan2(localTarget.x, forwardRef) * Mathf.Rad2Deg;
@@ -47,7 +48,7 @@ namespace JetCombat.Input
 
             // Bank wings toward the horizontal turn error; level wings when aligned.
             float desiredBank = Mathf.Clamp(yawErrorDeg * 1.8f, -maxBankAngle, maxBankAngle);
-            float currentBank = Vector3.SignedAngle(transform.up, Vector3.up, transform.forward);
+            float currentBank = Vector3.SignedAngle(aircraft.up, Vector3.up, aircraft.forward);
             float bankError = desiredBank - currentBank;
 
             float rollFromTurn = bankError * bankGain;

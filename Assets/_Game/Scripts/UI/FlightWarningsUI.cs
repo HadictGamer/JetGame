@@ -9,11 +9,22 @@ namespace JetCombat.UI
     /// </summary>
     public class FlightWarningsUI : MonoBehaviour
     {
-        [SerializeField] private FlightController flightController;
         [SerializeField] private JetCameraData cameraData;
         [SerializeField] private GameObject stallWarning;
         [SerializeField] private GameObject lowAltitudeWarning;
         [SerializeField, Min(1f)] private float flashRateHz = 4f;
+
+        private FlightController flightController;
+
+        public void Bind(FlightController jet)
+        {
+            flightController = jet;
+            if (jet == null)
+            {
+                if (stallWarning != null) stallWarning.SetActive(false);
+                if (lowAltitudeWarning != null) lowAltitudeWarning.SetActive(false);
+            }
+        }
 
         private void Update()
         {

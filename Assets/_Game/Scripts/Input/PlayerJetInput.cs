@@ -6,10 +6,9 @@ using UnityEngine.InputSystem;
 namespace JetCombat.Input
 {
     /// <summary>
-    /// Reads player input from the Input System and forwards flight commands to FlightController.
-    /// Supports both direct Keyboard/Gamepad control and optional Mouse-Aim steering.
+    /// Reads local player input from the Input System and forwards flight commands to the bound FlightController.
+    /// Lives on the local client rig rather than the jet prefab so remote/AI jets never read local input.
     /// </summary>
-    [RequireComponent(typeof(FlightController))]
     public class PlayerJetInput : MonoBehaviour
     {
         [SerializeField] private InputActionAsset inputActions;
@@ -17,14 +16,17 @@ namespace JetCombat.Input
         [SerializeField] private bool invertPitch;
         [SerializeField] private bool mouseAimEnabled;
 
-        private FlightController flightController;
+        private FlightController boundJet;
+        private UnityEngine.Camera aimCamera;
         private InputActionMap flightMap;
         private InputAction pitchAction;
         private InputAction rollAction;
         private InputAction yawAction;
         private InputAction throttleAction;
+        private InputAction pitchTrimAction;
         private InputAction airbrakeAction;
-        private InputAction flapsAction;
+        private InputAction flapsUpAction;
+        private InputAction flapsDownAction;
         private InputAction gearAction;
         private InputAction cameraAction;
         private InputAction fireAction;
@@ -32,7 +34,7 @@ namespace JetCombat.Input
         private InputAction pointerPositionAction;
         private InputAction toggleMouseAimAction;
 
-        private bool flapsDeployed;
+        private FlapSetting requestedFlaps = FlapSetting.Up;
         private bool suppressMouseAim;
 
         public bool MouseAimEnabled => mouseAimEnabled;
@@ -47,7 +49,6 @@ namespace JetCombat.Input
 
         private void Awake()
         {
-            flightController = GetComponent<FlightController>();
             if (mouseAimController == null)
             {
                 mouseAimController = GetComponent<MouseAimController>();
@@ -64,8 +65,10 @@ namespace JetCombat.Input
             rollAction = flightMap.FindAction("Roll", true);
             yawAction = flightMap.FindAction("Yaw", true);
             throttleAction = flightMap.FindAction("Throttle", true);
+            pitchTrimAction = flightMap.FindAction("PitchTrim", false);
             airbrakeAction = flightMap.FindAction("Airbrake", true);
-            flapsAction = flightMap.FindAction("Flaps", true);
+            flapsUpAction = flightMap.FindAction("FlapsUp", false);
+            flapsDownAction = flightMap.FindAction("FlapsDown", false);
             gearAction = flightMap.FindAction("Gear", true);
             cameraAction = flightMap.FindAction("Camera", true);
             fireAction = flightMap.FindAction("Fire", true);
@@ -78,7 +81,8 @@ namespace JetCombat.Input
         {
             if (flightMap == null) return;
 
-            flapsAction.performed += HandleFlapsPerformed;
+            if (flapsUpAction != null) flapsUpAction.performed += HandleFlapsUpPerformed;
+            if (flapsDownAction != null) flapsDownAction.performed += HandleFlapsDownPerformed;
             gearAction.performed += HandleGearPerformed;
             cameraAction.performed += HandleCameraPerformed;
             fireAction.performed += HandleFirePerformed;
@@ -95,7 +99,8 @@ namespace JetCombat.Input
         {
             if (flightMap == null) return;
 
-            flapsAction.performed -= HandleFlapsPerformed;
+            if (flapsUpAction != null) flapsUpAction.performed -= HandleFlapsUpPerformed;
+            if (flapsDownAction != null) flapsDownAction.performed -= HandleFlapsDownPerformed;
             gearAction.performed -= HandleGearPerformed;
             cameraAction.performed -= HandleCameraPerformed;
             fireAction.performed -= HandleFirePerformed;
@@ -106,6 +111,19 @@ namespace JetCombat.Input
             }
 
             flightMap.Disable();
+        }
+
+        public void Bind(FlightController jet, UnityEngine.Camera cameraForAim)
+        {
+            boundJet = jet;
+            aimCamera = cameraForAim;
+            requestedFlaps = jet != null ? jet.CurrentFlapSetting : FlapSetting.Up;
+        }
+
+        public void Unbind()
+        {
+            boundJet = null;
+            aimCamera = null;
         }
 
         public void SetSuppressMouseAim(bool suppress)
@@ -122,19 +140,24 @@ namespace JetCombat.Input
 
         private void Update()
         {
-            if (flightMap == null) return;
+            if (flightMap == null || boundJet == null) return;
+
+            // Keep requestedFlaps synced if overspeed blocked or damaged flaps.
+            if (boundJet.FlapsDamaged)
+            {
+                requestedFlaps = FlapSetting.Up;
+            }
 
             float pitch = pitchAction.ReadValue<float>();
             if (invertPitch) pitch = -pitch;
             float roll = rollAction.ReadValue<float>();
             float yaw = yawAction.ReadValue<float>();
 
-            if (mouseAimEnabled && !suppressMouseAim && mouseAimController != null && pointerPositionAction != null)
+            if (mouseAimEnabled && !suppressMouseAim && mouseAimController != null && pointerPositionAction != null && aimCamera != null)
             {
                 Vector2 pointerPos = pointerPositionAction.ReadValue<Vector2>();
-                mouseAimController.ComputeSteering(pointerPos, UnityEngine.Camera.main, out float mPitch, out float mRoll, out float mYaw);
+                mouseAimController.ComputeSteering(boundJet.transform, pointerPos, aimCamera, out float mPitch, out float mRoll, out float mYaw);
 
-                // Allow keyboard/gamepad stick inputs to override mouse-aim when pressed.
                 if (Mathf.Abs(pitch) < 0.05f) pitch = mPitch;
                 if (Mathf.Abs(roll) < 0.05f) roll = mRoll;
                 if (Mathf.Abs(yaw) < 0.05f) yaw = mYaw;
@@ -146,21 +169,34 @@ namespace JetCombat.Input
                 Roll = roll,
                 Yaw = yaw,
                 ThrottleDelta = throttleAction.ReadValue<float>(),
+                TrimDelta = pitchTrimAction != null ? pitchTrimAction.ReadValue<float>() : 0f,
                 Airbrake = airbrakeAction.IsPressed(),
-                Flaps = flapsDeployed
+                Flaps = requestedFlaps
             };
 
-            flightController.SetControlInput(controlInput);
+            boundJet.SetControlInput(controlInput);
         }
 
-        private void HandleFlapsPerformed(InputAction.CallbackContext ctx)
+        private void HandleFlapsUpPerformed(InputAction.CallbackContext ctx)
         {
-            flapsDeployed = !flapsDeployed;
+            if (boundJet == null) return;
+            int current = (int)boundJet.CurrentFlapSetting;
+            requestedFlaps = (FlapSetting)Mathf.Max(0, current - 1);
+        }
+
+        private void HandleFlapsDownPerformed(InputAction.CallbackContext ctx)
+        {
+            if (boundJet == null) return;
+            int current = (int)boundJet.CurrentFlapSetting;
+            requestedFlaps = (FlapSetting)Mathf.Min((int)FlapSetting.Landing, current + 1);
         }
 
         private void HandleGearPerformed(InputAction.CallbackContext ctx)
         {
-            flightController.ToggleGear();
+            if (boundJet != null)
+            {
+                boundJet.ToggleGear();
+            }
         }
 
         private void HandleCameraPerformed(InputAction.CallbackContext ctx)

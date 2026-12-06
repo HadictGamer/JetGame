@@ -51,9 +51,18 @@
                     "initialStateCheck": false
                 },
                 {
-                    "name": "Flaps",
+                    "name": "FlapsUp",
                     "type": "Button",
                     "id": "b6d0d5b0-1111-4000-8000-000000000015",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
+                    "name": "FlapsDown",
+                    "type": "Button",
+                    "id": "b6d0d5b0-1111-4000-8000-000000000024",
                     "expectedControlType": "Button",
                     "processors": "",
                     "interactions": "",
@@ -121,6 +130,15 @@
                     "processors": "",
                     "interactions": "",
                     "initialStateCheck": false
+                },
+                {
+                    "name": "PitchTrim",
+                    "type": "Value",
+                    "id": "b6d0d5b0-1111-4000-8000-000000000023",
+                    "expectedControlType": "Axis",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": true
                 }
             ],
             "bindings": [
@@ -369,22 +387,44 @@
                 {
                     "name": "",
                     "id": "b6d0d5b0-2222-4000-8000-000000000023",
-                    "path": "<Keyboard>/c",
+                    "path": "<Keyboard>/z",
                     "interactions": "",
                     "processors": "",
                     "groups": "Keyboard",
-                    "action": "Flaps",
+                    "action": "FlapsUp",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
                 {
                     "name": "",
                     "id": "b6d0d5b0-2222-4000-8000-000000000024",
+                    "path": "<Gamepad>/dpad/left",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "FlapsUp",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b6d0d5b0-2222-4000-8000-000000000039",
+                    "path": "<Keyboard>/c",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard",
+                    "action": "FlapsDown",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b6d0d5b0-2222-4000-8000-000000000040",
                     "path": "<Gamepad>/dpad/down",
                     "interactions": "",
                     "processors": "",
                     "groups": "Gamepad",
-                    "action": "Flaps",
+                    "action": "FlapsDown",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
@@ -519,6 +559,39 @@
                     "action": "ToggleMouseAim",
                     "isComposite": false,
                     "isPartOfComposite": false
+                },
+                {
+                    "name": "TrimBrackets",
+                    "id": "b6d0d5b0-2222-4000-8000-000000000037",
+                    "path": "1DAxis",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "PitchTrim",
+                    "isComposite": true,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "negative",
+                    "id": "b6d0d5b0-2222-4000-8000-000000000038",
+                    "path": "<Keyboard>/leftBracket",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard",
+                    "action": "PitchTrim",
+                    "isComposite": false,
+                    "isPartOfComposite": true
+                },
+                {
+                    "name": "positive",
+                    "id": "b6d0d5b0-2222-4000-8000-000000000041",
+                    "path": "<Keyboard>/rightBracket",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard",
+                    "action": "PitchTrim",
+                    "isComposite": false,
+                    "isPartOfComposite": true
                 }
             ]
         }

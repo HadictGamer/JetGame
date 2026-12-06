@@ -8,9 +8,15 @@ namespace JetCombat.UI
     /// </summary>
     public class PitchLadderUI : MonoBehaviour
     {
-        [SerializeField] private FlightController flightController;
         [SerializeField] private RectTransform ladderContainer;
         [SerializeField] private float pixelsPerDegree = 6f;
+
+        private FlightController flightController;
+
+        public void Bind(FlightController jet)
+        {
+            flightController = jet;
+        }
 
         private void Update()
         {

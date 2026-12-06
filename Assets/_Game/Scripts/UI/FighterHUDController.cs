@@ -8,14 +8,15 @@ using UnityEngine.UI;
 namespace JetCombat.UI
 {
     /// <summary>
-    /// Updates numeric airspeed, altitude, throttle, G-meter, system status, and mouse-aim reticle on the Fighter HUD.
+    /// Updates numeric airspeed, altitude, throttle, G-meter, system status, and mouse-aim reticle for the bound local jet.
     /// </summary>
     public class FighterHUDController : MonoBehaviour
     {
-        [Header("Sources")]
-        [SerializeField] private FlightController flightController;
-        [SerializeField] private PlayerJetInput playerInput;
-        [SerializeField] private JetCameraController cameraController;
+        [Header("HUD Modules")]
+        [SerializeField] private HeadingTapeUI headingTapeUI;
+        [SerializeField] private PitchLadderUI pitchLadderUI;
+        [SerializeField] private FlightPathMarkerUI flightPathMarkerUI;
+        [SerializeField] private FlightWarningsUI flightWarningsUI;
 
         [Header("Readouts")]
         [SerializeField] private TMP_Text airspeedText;
@@ -29,7 +30,35 @@ namespace JetCombat.UI
         [SerializeField] private RectTransform canvasRect;
         [SerializeField] private RectTransform mouseAimReticle;
 
+        private FlightController flightController;
+        private PlayerJetInput playerInput;
+        private JetCameraController cameraController;
         private float peakG = 1f;
+
+        public void Bind(
+            FlightController jet,
+            Rigidbody jetRb,
+            PlayerJetInput input,
+            JetCameraController camCtrl,
+            UnityEngine.Camera cam)
+        {
+            flightController = jet;
+            playerInput = input;
+            cameraController = camCtrl;
+            peakG = 1f;
+
+            if (headingTapeUI != null) headingTapeUI.Bind(jet);
+            if (pitchLadderUI != null) pitchLadderUI.Bind(jet);
+            if (flightPathMarkerUI != null) flightPathMarkerUI.Bind(jet, jetRb, cam);
+            if (flightWarningsUI != null) flightWarningsUI.Bind(jet);
+
+            gameObject.SetActive(jet != null);
+        }
+
+        public void Unbind()
+        {
+            Bind(null, null, null, null, null);
+        }
 
         private void Update()
         {
@@ -68,7 +97,11 @@ namespace JetCombat.UI
             {
                 string camMode = cameraController != null ? cameraController.CurrentMode.ToString().ToUpperInvariant() : "CHASE";
                 string ctrlMode = playerInput != null && playerInput.MouseAimEnabled ? "MOUSE-AIM [M]" : "STICK/KEY [M]";
-                statusText.text = $"CAM: {camMode} [V] | {ctrlMode}\nGEAR: {(flightController.GearDeployed ? "DN" : "UP")} | FLAPS: {(flightController.FlapsDeployed ? "ON" : "OFF")} | BRK: {(flightController.AirbrakeActive ? "ON" : "OFF")}";
+                string flapText = flightController.FlapsDamaged
+                    ? "JAMMED"
+                    : flightController.CurrentFlapSetting.ToString().ToUpperInvariant();
+                string postStall = flightController.PostStallActive ? " | POST-STALL" : string.Empty;
+                statusText.text = $"CAM: {camMode} [V] | {ctrlMode}{postStall}\nGEAR: {(flightController.GearDeployed ? "DN" : "UP")} | FLAPS: {flapText} | TRIM: {flightController.PitchTrim:+0.00;-0.00;0.00} | BRK: {(flightController.AirbrakeActive ? "ON" : "OFF")}";
             }
 
             UpdateMouseAimReticle();

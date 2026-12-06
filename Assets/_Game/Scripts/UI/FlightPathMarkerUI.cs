@@ -4,29 +4,42 @@ using UnityEngine;
 namespace JetCombat.UI
 {
     /// <summary>
-    /// Projects the aircraft velocity vector onto the HUD as a Flight Path Marker (FPM).
+    /// Projects the bound aircraft velocity vector onto the HUD as a Flight Path Marker (FPM).
     /// </summary>
     public class FlightPathMarkerUI : MonoBehaviour
     {
-        [SerializeField] private FlightController flightController;
-        [SerializeField] private Rigidbody aircraftRigidbody;
         [SerializeField] private RectTransform markerRect;
         [SerializeField] private RectTransform canvasRect;
         [SerializeField] private float projectionDistance = 1000f;
 
+        private FlightController flightController;
+        private Rigidbody aircraftRigidbody;
+        private UnityEngine.Camera targetCamera;
+
+        public void Bind(FlightController jet, Rigidbody rb, UnityEngine.Camera cam)
+        {
+            flightController = jet;
+            aircraftRigidbody = rb;
+            targetCamera = cam;
+        }
+
         private void Update()
         {
-            if (flightController == null || markerRect == null || canvasRect == null) return;
-
-            UnityEngine.Camera cam = UnityEngine.Camera.main;
-            if (cam == null) return;
+            if (flightController == null || markerRect == null || canvasRect == null || targetCamera == null)
+            {
+                if (markerRect != null && markerRect.gameObject.activeSelf)
+                {
+                    markerRect.gameObject.SetActive(false);
+                }
+                return;
+            }
 
             Vector3 dir = flightController.Speed > 2f && aircraftRigidbody != null
                 ? aircraftRigidbody.linearVelocity.normalized
                 : flightController.transform.forward;
 
             Vector3 worldPoint = flightController.transform.position + dir * projectionDistance;
-            Vector3 screenPoint = cam.WorldToScreenPoint(worldPoint);
+            Vector3 screenPoint = targetCamera.WorldToScreenPoint(worldPoint);
 
             if (screenPoint.z <= 0f)
             {

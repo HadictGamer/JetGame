@@ -4,7 +4,7 @@ using UnityEngine;
 namespace JetCombat.Flight
 {
     /// <summary>
-    /// Force-based arcade-sim flight controller shared by player and AI aircraft.
+    /// Force-based hands-on flight controller shared by player and AI aircraft.
     /// Aircraft forward is +Z and up is +Y.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
@@ -17,6 +17,7 @@ namespace JetCombat.Flight
         private FlightControlInput currentInput;
         private Vector3 previousVelocity;
         private float throttle;
+        private float flapOverspeedTimer;
         private bool gearDeployed;
 
         public JetData Data => jetData;
@@ -28,8 +29,16 @@ namespace JetCombat.Flight
         public float AngleOfAttack { get; private set; }
         public bool IsStalling { get; private set; }
         public bool GearDeployed => gearDeployed;
-        public bool FlapsDeployed => currentInput.Flaps;
         public bool AirbrakeActive => currentInput.Airbrake;
+        public float PitchTrim { get; private set; }
+        public FlapSetting CurrentFlapSetting { get; private set; }
+        public bool FlapsDamaged { get; private set; }
+        public bool PostStallActive { get; private set; }
+
+        public float ElevatorDeflection { get; private set; }
+        public float AileronDeflection { get; private set; }
+        public float RudderDeflection { get; private set; }
+        public float FlapDeflection => FlapsDamaged ? 0f : (int)CurrentFlapSetting / (float)FlapSetting.Landing;
 
         public event Action<bool> OnGearChanged;
 
@@ -42,15 +51,8 @@ namespace JetCombat.Flight
 
         private void OnValidate()
         {
-            if (rb == null)
-            {
-                rb = GetComponent<Rigidbody>();
-            }
-
-            if (rb != null && jetData != null)
-            {
-                ApplyRigidbodySettings();
-            }
+            if (rb == null) rb = GetComponent<Rigidbody>();
+            if (rb != null && jetData != null) ApplyRigidbodySettings();
         }
 
         private void ApplyRigidbodySettings()
@@ -91,21 +93,77 @@ namespace JetCombat.Flight
             Altitude = transform.position.y;
 
             UpdateThrottle(dt);
+            UpdateTrim(dt);
+            FlapProfile activeFlapProfile = UpdateFlaps(dt);
             UpdateTelemetry(velocity, dt);
 
             Vector3 localVelocity = transform.InverseTransformDirection(velocity);
             float forwardSpeed = localVelocity.z;
 
             ApplyThrust();
-            float liftCoefficient = ApplyAerodynamics(velocity, localVelocity, forwardSpeed);
-            ApplyControlTorques(forwardSpeed, liftCoefficient);
+            ApplyAerodynamics(velocity, localVelocity, forwardSpeed, activeFlapProfile);
+            ApplyControlTorques(forwardSpeed, activeFlapProfile);
+            ApplyLightStabilityAssist();
         }
 
         private void UpdateThrottle(float dt)
         {
             throttle = Mathf.Clamp01(throttle + currentInput.ThrottleDelta * jetData.throttleResponseRate * dt);
-            AfterburnerActive = currentInput.Afterburner ||
-                                (throttle >= jetData.afterburnerThreshold && currentInput.ThrottleDelta > 0.05f);
+            AfterburnerActive = throttle >= jetData.afterburnerThreshold && currentInput.ThrottleDelta > 0.05f;
+        }
+
+        private void UpdateTrim(float dt)
+        {
+            if (Mathf.Abs(currentInput.TrimDelta) > 0.01f)
+            {
+                PitchTrim = Mathf.Clamp(
+                    PitchTrim + currentInput.TrimDelta * jetData.trimStepRate * dt,
+                    -jetData.maxPitchTrim,
+                    jetData.maxPitchTrim);
+            }
+        }
+
+        private FlapProfile UpdateFlaps(float dt)
+        {
+            if (FlapsDamaged)
+            {
+                CurrentFlapSetting = FlapSetting.Up;
+                return jetData.upFlaps;
+            }
+
+            FlapSetting requested = currentInput.Flaps;
+            if (requested != CurrentFlapSetting)
+            {
+                FlapProfile requestedProfile = jetData.GetFlapProfile(requested);
+                // Block extending flaps beyond their maximum safe airspeed.
+                if (requested > CurrentFlapSetting && Speed > requestedProfile.maxSpeed)
+                {
+                    requested = CurrentFlapSetting;
+                }
+                else
+                {
+                    CurrentFlapSetting = requested;
+                    flapOverspeedTimer = 0f;
+                }
+            }
+
+            FlapProfile activeProfile = jetData.GetFlapProfile(CurrentFlapSetting);
+            if (CurrentFlapSetting != FlapSetting.Up && Speed > activeProfile.maxSpeed)
+            {
+                flapOverspeedTimer += dt;
+                if (flapOverspeedTimer >= jetData.flapOverspeedDamageDelay)
+                {
+                    FlapsDamaged = true;
+                    CurrentFlapSetting = FlapSetting.Up;
+                    activeProfile = jetData.upFlaps;
+                }
+            }
+            else
+            {
+                flapOverspeedTimer = 0f;
+            }
+
+            return activeProfile;
         }
 
         private void UpdateTelemetry(Vector3 velocity, float dt)
@@ -134,23 +192,21 @@ namespace JetCombat.Flight
             rb.AddForce(transform.forward * thrust, ForceMode.Force);
         }
 
-        private float ApplyAerodynamics(Vector3 velocity, Vector3 localVelocity, float forwardSpeed)
+        private void ApplyAerodynamics(Vector3 velocity, Vector3 localVelocity, float forwardSpeed, in FlapProfile flapProfile)
         {
             if (Speed < 0.5f)
             {
                 IsStalling = false;
-                return 0f;
+                PostStallActive = false;
+                return;
             }
 
             float dynamicPressure = 0.5f * jetData.airDensity * Speed * Speed;
-
-            float effectiveAoA = AngleOfAttack + jetData.zeroLiftAoA;
-            if (currentInput.Flaps)
-            {
-                effectiveAoA += jetData.flapsLiftAoABonus;
-            }
-
+            float effectiveAoA = AngleOfAttack + jetData.zeroLiftAoA + flapProfile.liftAoABonus;
             float absAoA = Mathf.Abs(AngleOfAttack);
+
+            bool canPostStall = EvaluatePostStallConditions(absAoA);
+            PostStallActive = canPostStall && absAoA > jetData.stallAoA;
             IsStalling = Speed > 15f && absAoA > jetData.stallAoA;
 
             float aoARad = Mathf.Clamp(effectiveAoA, -45f, 45f) * Mathf.Deg2Rad;
@@ -162,52 +218,107 @@ namespace JetCombat.Flight
                 liftCoeff *= Mathf.Lerp(1f, jetData.stallLiftFactor, stallBlend);
             }
 
-            // Lift acts along aircraft up, scaled by forward airspeed ratio so reversing doesn't generate lift.
             float forwardFactor = Mathf.Clamp01(forwardSpeed / Mathf.Max(Speed, 0.1f));
             float liftMagnitude = dynamicPressure * jetData.wingArea * liftCoeff * forwardFactor;
             rb.AddForce(transform.up * liftMagnitude, ForceMode.Force);
 
-            // Drag: parasitic + induced + systems (airbrake, flaps, gear)
-            float dragCoeff = jetData.baseDragCoefficient + jetData.inducedDragFactor * liftCoeff * liftCoeff;
+            // Drag: parasitic + induced + systems + high-AoA post-stall drag
+            float dragCoeff = jetData.baseDragCoefficient + jetData.inducedDragFactor * liftCoeff * liftCoeff + flapProfile.dragBonus;
             if (currentInput.Airbrake) dragCoeff += jetData.airbrakeDragBonus;
-            if (currentInput.Flaps) dragCoeff += jetData.flapsDragBonus;
             if (gearDeployed) dragCoeff += jetData.gearDragBonus;
+            if (absAoA > jetData.stallAoA)
+            {
+                float sinAoA = Mathf.Sin(Mathf.Clamp(absAoA, 0f, 90f) * Mathf.Deg2Rad);
+                dragCoeff += jetData.postStallHighAoADragBonus * sinAoA * sinAoA;
+            }
 
             float dragMagnitude = dynamicPressure * jetData.wingArea * dragCoeff;
             rb.AddForce(-velocity.normalized * dragMagnitude, ForceMode.Force);
 
-            // Lateral side-slip damping to keep flight crisp in turns.
             Vector3 sideVelocity = transform.right * localVelocity.x;
             rb.AddForce(-sideVelocity * (jetData.sideSlipDragFactor * Speed * jetData.wingArea * 0.1f), ForceMode.Force);
-
-            return liftCoeff;
         }
 
-        private void ApplyControlTorques(float forwardSpeed, float liftCoeff)
+        private bool EvaluatePostStallConditions(float absAoA)
         {
-            float speedRatio = Mathf.Clamp01(Mathf.Abs(forwardSpeed) / jetData.referenceControlSpeed);
-            float authority = Mathf.Lerp(jetData.minControlAuthority, 1f, speedRatio);
+            if (!jetData.supportsPostStallManeuvers) return false;
+            if (throttle < jetData.postStallMinThrottle) return false;
+            if (CurrentFlapSetting != FlapSetting.Up && CurrentFlapSetting != FlapSetting.Combat) return false;
 
-            if (IsStalling)
+            bool inSpeedWindow = Speed >= jetData.postStallMinSpeed && Speed <= jetData.postStallMaxSpeed;
+            bool pullingHard = Mathf.Abs(currentInput.Pitch) >= jetData.postStallPitchPullThreshold;
+
+            return (inSpeedWindow && pullingHard) || (PostStallActive && absAoA > jetData.stallAoA && Speed >= 15f);
+        }
+
+        private void ApplyControlTorques(float forwardSpeed, in FlapProfile flapProfile)
+        {
+            // Airspeed-squared aerodynamic control authority
+            float speedRatio = Mathf.Max(0f, forwardSpeed) / jetData.referenceControlSpeed;
+            float airspeedSqAuthority = Mathf.Max(jetData.minGroundControlAuthority, speedRatio * speedRatio);
+            airspeedSqAuthority = Mathf.Min(airspeedSqAuthority, 1.5f);
+
+            // Best turning speed (corner speed): stiffens above cornerSpeed so flying too fast turns worse
+            float overspeedRatio = Mathf.Max(0f, Speed - jetData.cornerSpeed) / Mathf.Max(jetData.cornerSpeed, 1f);
+            float cornerFactor = 1f / (1f + overspeedRatio * jetData.highSpeedStiffness * 2f);
+
+            // Flaps & thrust contribution to turn agility
+            float flapTurnBonus = 1f + flapProfile.turnAgilityBonus * Mathf.Clamp01(1f - overspeedRatio);
+            float thrustBonus = 1f + throttle * 0.1f;
+
+            float pitchAuthority = airspeedSqAuthority * cornerFactor * flapTurnBonus * thrustBonus;
+            float rollAuthority = airspeedSqAuthority * Mathf.Lerp(1f, cornerFactor, 0.5f);
+            float yawAuthority = airspeedSqAuthority * cornerFactor;
+
+            if (IsStalling && !PostStallActive)
             {
-                authority *= 0.65f;
+                pitchAuthority *= jetData.stallControlMultiplier;
+                rollAuthority *= jetData.stallControlMultiplier;
+                yawAuthority *= jetData.stallControlMultiplier;
                 rb.AddRelativeTorque(Vector3.right * jetData.stallPitchDownTorque, ForceMode.Force);
             }
 
-            Vector3 torque = new Vector3(
-                currentInput.Pitch * jetData.pitchTorque,
-                currentInput.Yaw * jetData.yawTorque,
-                -currentInput.Roll * jetData.rollTorque
-            ) * authority;
+            ElevatorDeflection = Mathf.Clamp(currentInput.Pitch + PitchTrim, -1f, 1f);
+            AileronDeflection = Mathf.Clamp(currentInput.Roll, -1f, 1f);
+            RudderDeflection = Mathf.Clamp(currentInput.Yaw, -1f, 1f);
 
-            rb.AddRelativeTorque(torque, ForceMode.Force);
+            Vector3 aeroTorque = new Vector3(
+                ElevatorDeflection * jetData.elevatorAuthority * pitchAuthority,
+                RudderDeflection * jetData.rudderAuthority * yawAuthority,
+                -AileronDeflection * jetData.aileronAuthority * rollAuthority
+            );
+            rb.AddRelativeTorque(aeroTorque, ForceMode.Force);
 
-            // Weathervane stability: gently aligns aircraft nose toward velocity vector at speed.
-            if (Speed > 15f && jetData.weathervaneTorque > 0f)
+            // Earned thrust vectoring torque during post-stall (player must still recover manually)
+            if (PostStallActive)
             {
-                Vector3 cross = Vector3.Cross(transform.forward, rb.linearVelocity.normalized);
-                rb.AddTorque(cross * (jetData.weathervaneTorque * speedRatio), ForceMode.Force);
+                float tvFactor = throttle * (AfterburnerActive ? jetData.afterburnerThrustMultiplier : 1f);
+                Vector3 tvTorque = new Vector3(
+                    ElevatorDeflection * jetData.thrustVectoringPitchTorque,
+                    RudderDeflection * jetData.thrustVectoringYawTorque,
+                    -AileronDeflection * jetData.thrustVectoringRollTorque
+                ) * tvFactor;
+                rb.AddRelativeTorque(tvTorque, ForceMode.Force);
             }
+        }
+
+        private void ApplyLightStabilityAssist()
+        {
+            if (jetData.stabilityAssistStrength <= 0f) return;
+
+            float absAoA = Mathf.Abs(AngleOfAttack);
+            float aoAFade = 1f - Mathf.Clamp01(absAoA / Mathf.Max(jetData.stallAoA, 1f));
+            float assist = jetData.stabilityAssistStrength * aoAFade;
+            if (assist <= 0.001f) return;
+
+            Vector3 localAngVel = transform.InverseTransformDirection(rb.angularVelocity);
+            Vector3 dampingTorque = new Vector3(
+                -localAngVel.x * jetData.pitchRateDamping,
+                -localAngVel.y * jetData.yawRateDamping,
+                -localAngVel.z * jetData.rollRateDamping
+            ) * assist;
+
+            rb.AddRelativeTorque(dampingTorque, ForceMode.Force);
         }
     }
 }

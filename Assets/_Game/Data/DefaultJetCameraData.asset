@@ -12,9 +12,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f664903ccae3be04e8b7d65b32f23b6e, type: 3}
   m_Name: DefaultJetCameraData
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Camera.JetCameraData
+  chaseLocalOffset: {x: 0, y: 4.2, z: -15}
+  chasePitchOffsetDeg: 7
+  chaseRotationSmoothSpeed: 10
   chaseBaseFov: 60
   chaseMaxFov: 85
   speedForMaxFov: 220
   fovSmoothSpeed: 6
+  freeLookRadius: 18
+  freeLookSensitivity: 0.2
+  freeLookRotationSmoothSpeed: 16
+  freeLookMaxPitch: 80
   lowAltitudeThreshold: 50
   lowAltitudeMinAirspeed: 25
