@@ -16,6 +16,7 @@ namespace JetCombat.Flight
 
         private Rigidbody rb;
         private LandingGearController gearController;
+        private DragChuteController dragChuteController;
         private FlightControlInput currentInput;
         private Vector3 previousVelocity;
         private float throttle;
@@ -36,6 +37,10 @@ namespace JetCombat.Flight
         public bool IsStalling { get; private set; }
         public bool GearDeployed => gearDeployed;
         public bool AirbrakeActive => currentInput.Airbrake;
+        public float AirbrakeAmount { get; private set; }
+        public bool DragChuteDeployed => dragChuteController != null && dragChuteController.IsAnyDeployed;
+        public ChuteStage DragChuteStage => dragChuteController != null ? dragChuteController.CurrentStage : ChuteStage.None;
+        public bool IsGrounded { get; private set; }
         public float PitchTrim { get; private set; }
         public FlapSetting CurrentFlapSetting { get; private set; }
         public float CurrentFlapAgilityPercent => jetData != null ? jetData.GetFlapProfile(CurrentFlapSetting).controlAuthority * 100f : 100f;
@@ -55,6 +60,7 @@ namespace JetCombat.Flight
         {
             rb = GetComponent<Rigidbody>();
             gearController = GetComponent<LandingGearController>();
+            dragChuteController = GetComponent<DragChuteController>();
             gearDeployed = startWithGearDeployed;
             Fuel = jetData != null ? jetData.maxFuel : 3500f;
             ApplyRigidbodySettings();
@@ -100,6 +106,14 @@ namespace JetCombat.Flight
             OnGearChanged?.Invoke(gearDeployed);
         }
 
+        public void ToggleDragChute()
+        {
+            if (dragChuteController != null)
+            {
+                dragChuteController.ToggleChute();
+            }
+        }
+
         private void FixedUpdate()
         {
             if (jetData == null) return;
@@ -125,6 +139,9 @@ namespace JetCombat.Flight
             Vector3 localVelocity = transform.InverseTransformDirection(velocity);
             float forwardSpeed = localVelocity.z;
             float densityRatio = Mathf.Exp(-Mathf.Max(0f, Altitude) / 8500f);
+
+            UpdateGroundedState();
+            UpdateAirbrakeAndChute(dt);
 
             ApplyThrust(densityRatio);
             ApplyAerodynamics(velocity, localVelocity, forwardSpeed, densityRatio, activeFlapProfile);
@@ -273,7 +290,6 @@ namespace JetCombat.Flight
                             + jetData.inducedDragFactor * liftCoeff * liftCoeff
                             + transonicWaveDrag) * Mathf.Max(0.1f, flapProfile.dragFactor)
                             + flapProfile.dragBonus;
-            if (currentInput.Airbrake) dragCoeff += jetData.airbrakeDragBonus;
             if (gearDeployed) dragCoeff += jetData.gearDragBonus;
             if (absAoA > jetData.stallAoA)
             {
@@ -281,7 +297,8 @@ namespace JetCombat.Flight
                 dragCoeff += jetData.postStallHighAoADragBonus * sinAoA * sinAoA;
             }
 
-            float dragMagnitude = dynamicPressure * jetData.wingArea * dragCoeff;
+            float airbrakeMult = Mathf.Lerp(1f, jetData.airbrakeDragMultiplier, AirbrakeAmount);
+            float dragMagnitude = dynamicPressure * jetData.wingArea * dragCoeff * airbrakeMult;
             rb.AddForce(-velocity.normalized * dragMagnitude, ForceMode.Force);
 
             Vector3 sideVelocity = transform.right * localVelocity.x;
@@ -381,17 +398,22 @@ namespace JetCombat.Flight
             rb.AddRelativeTorque(dampingTorque, ForceMode.Force);
         }
 
+        private void UpdateGroundedState()
+        {
+            Vector3 rayOrigin = transform.position - transform.up * 0.55f;
+            IsGrounded = Physics.Raycast(rayOrigin, Vector3.down, 1.45f, ~0, QueryTriggerInteraction.Ignore);
+        }
+
+        private void UpdateAirbrakeAndChute(float dt)
+        {
+            float targetAirbrake = currentInput.Airbrake ? 1f : 0f;
+            AirbrakeAmount = Mathf.MoveTowards(AirbrakeAmount, targetAirbrake, jetData.airbrakeDeployRate * dt);
+        }
+
         private void ApplyGroundHandling(Vector3 velocity, Vector3 localVelocity, float forwardSpeed, float dt)
         {
-            if (!gearDeployed || dt <= 0f) return;
+            if (!gearDeployed || !IsGrounded || dt <= 0f) return;
             if (gearController != null && !gearController.IsFullyExtended) return;
-
-            // Start raycast just below the fuselage belly so it never hits the jet's own collider.
-            Vector3 rayOrigin = transform.position - transform.up * 0.55f;
-            if (!Physics.Raycast(rayOrigin, Vector3.down, 1.35f, ~0, QueryTriggerInteraction.Ignore))
-            {
-                return;
-            }
 
             // Strong sideways tyre grip so the jet tracks where the nose points on the ground.
             float lateralSpeed = localVelocity.x;

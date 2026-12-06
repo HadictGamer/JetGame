@@ -38,6 +38,16 @@ MonoBehaviour:
   transonicDragFactor: 0.065
   sideSlipDragFactor: 1.2
   airbrakeDragBonus: 0.14
+  airbrakeDragMultiplier: 2.6
+  airbrakeDeployRate: 3.5
+  dragChuteMaxSpeed: 120
+  pilotChuteDragArea: 6
+  pilotChuteDragCoefficient: 1.4
+  mainChuteDragArea: 26
+  mainChuteDragCoefficient: 2.4
+  mainChutePullDelay: 0.45
+  mainChuteRampTime: 0.6
+  dragChuteAutoDetachSpeed: 8
   elevatorAuthority: 105000
   aileronAuthority: 140000
   rudderAuthority: 45000

@@ -28,6 +28,7 @@ namespace JetCombat.UI
         [SerializeField] private Image throttleFill;
         [SerializeField] private TMP_Text gMeterText;
         [SerializeField] private TMP_Text statusText;
+        [SerializeField] private GameObject airbrakeIndicator;
 
         [Header("Mouse-Aim Reticle")]
         [SerializeField] private RectTransform canvasRect;
@@ -106,6 +107,15 @@ namespace JetCombat.UI
                 throttleFill.fillAmount = flightController.Throttle;
             }
 
+            if (airbrakeIndicator != null)
+            {
+                bool showBrk = flightController.AirbrakeAmount > 0.05f;
+                if (airbrakeIndicator.activeSelf != showBrk)
+                {
+                    airbrakeIndicator.SetActive(showBrk);
+                }
+            }
+
             UpdateMouseAimReticle();
 
             hudRefreshTimer -= Time.unscaledDeltaTime;
@@ -165,10 +175,17 @@ namespace JetCombat.UI
                 sb.Append("CAM: ").Append(camMode).Append(" [V] | ").Append(ctrlMode);
                 if (flightController.PostStallActive) sb.Append(" | POST-STALL");
                 if (flapRefusalTimer > 0f) sb.Append(" | ").Append(flapRefusalText);
-                sb.Append("\nGEAR: ").Append(flightController.GearDeployed ? "DN" : "UP")
-                  .Append(" | FLAPS: ").Append(flapText).Append(" (").Append(Mathf.RoundToInt(flightController.CurrentFlapAgilityPercent)).Append("%)")
-                  .AppendFormat(" | TRIM: {0:+0.00;-0.00;0.00}", flightController.PitchTrim)
-                  .Append(" | BRK: ").Append(flightController.AirbrakeActive ? "ON" : "OFF");
+                string chuteText = flightController.DragChuteStage switch
+                {
+                    ChuteStage.Pilot => "PILOT",
+                    ChuteStage.Main => "MAIN",
+                    _ => "OFF"
+                };
+                sb.Append("\nGEAR [G]: ").Append(flightController.GearDeployed ? "DN" : "UP")
+                  .Append(" | FLAPS [Z/C]: ").Append(flapText).Append(" (").Append(Mathf.RoundToInt(flightController.CurrentFlapAgilityPercent)).Append("%)")
+                  .AppendFormat(" | TRIM [ [/] ]: {0:+0.00;-0.00;0.00}", flightController.PitchTrim)
+                  .Append(" | BRK [T]: ").Append(flightController.AirbrakeActive ? "ON" : "OFF")
+                  .Append(" | CHUTE [N]: ").Append(chuteText);
                 statusText.SetText(sb);
             }
 

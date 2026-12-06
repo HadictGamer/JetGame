@@ -62,6 +62,18 @@ namespace JetCombat.Flight
         [Min(0f)] public float sideSlipDragFactor = 1.2f;
         [Min(0f)] public float airbrakeDragBonus = 0.14f;
 
+        [Header("Airbrake & Drag Chute")]
+        [Min(1f)] public float airbrakeDragMultiplier = 2.6f;
+        [Min(0.2f)] public float airbrakeDeployRate = 3.5f;
+        [Min(10f)] public float dragChuteMaxSpeed = 120f;
+        [Min(0.5f)] public float pilotChuteDragArea = 6f;
+        [Min(0f)] public float pilotChuteDragCoefficient = 1.4f;
+        [Min(1f)] public float mainChuteDragArea = 26f;
+        [Min(0f)] public float mainChuteDragCoefficient = 2.4f;
+        [Min(0f)] public float mainChutePullDelay = 0.45f;
+        [Min(0.05f)] public float mainChuteRampTime = 0.6f;
+        [Min(0f)] public float dragChuteAutoDetachSpeed = 8f;
+
         [Header("Control Surface Authority (Airspeed^2)")]
         [Min(0f)] public float elevatorAuthority = 105000f;
         [Min(0f)] public float aileronAuthority = 140000f;

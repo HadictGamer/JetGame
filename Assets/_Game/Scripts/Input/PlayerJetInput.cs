@@ -28,6 +28,7 @@ namespace JetCombat.Input
         private InputAction afterburnerAction;
         private InputAction pitchTrimAction;
         private InputAction airbrakeAction;
+        private InputAction dragChuteAction;
         private InputAction flapsUpAction;
         private InputAction flapsDownAction;
         private InputAction gearAction;
@@ -75,6 +76,7 @@ namespace JetCombat.Input
             afterburnerAction = flightMap.FindAction("Afterburner", false);
             pitchTrimAction = flightMap.FindAction("PitchTrim", false);
             airbrakeAction = flightMap.FindAction("Airbrake", true);
+            dragChuteAction = flightMap.FindAction("DragChute", false);
             flapsUpAction = flightMap.FindAction("FlapsUp", false);
             flapsDownAction = flightMap.FindAction("FlapsDown", false);
             gearAction = flightMap.FindAction("Gear", true);
@@ -92,6 +94,7 @@ namespace JetCombat.Input
             if (flapsUpAction != null) flapsUpAction.performed += HandleFlapsUpPerformed;
             if (flapsDownAction != null) flapsDownAction.performed += HandleFlapsDownPerformed;
             if (afterburnerAction != null) afterburnerAction.performed += HandleAfterburnerPerformed;
+            if (dragChuteAction != null) dragChuteAction.performed += HandleDragChutePerformed;
             gearAction.performed += HandleGearPerformed;
             cameraAction.performed += HandleCameraPerformed;
             fireAction.performed += HandleFirePerformed;
@@ -111,6 +114,7 @@ namespace JetCombat.Input
             if (flapsUpAction != null) flapsUpAction.performed -= HandleFlapsUpPerformed;
             if (flapsDownAction != null) flapsDownAction.performed -= HandleFlapsDownPerformed;
             if (afterburnerAction != null) afterburnerAction.performed -= HandleAfterburnerPerformed;
+            if (dragChuteAction != null) dragChuteAction.performed -= HandleDragChutePerformed;
             gearAction.performed -= HandleGearPerformed;
             cameraAction.performed -= HandleCameraPerformed;
             fireAction.performed -= HandleFirePerformed;
@@ -125,15 +129,37 @@ namespace JetCombat.Input
 
         public void Bind(FlightController jet, UnityEngine.Camera cameraForAim)
         {
+            if (boundJet != null)
+            {
+                boundJet.OnFlapChangeRefused -= HandleFlapRefused;
+            }
+
             boundJet = jet;
             aimCamera = cameraForAim;
             requestedFlaps = jet != null ? jet.CurrentFlapSetting : FlapSetting.Up;
+
+            if (boundJet != null)
+            {
+                boundJet.OnFlapChangeRefused += HandleFlapRefused;
+            }
         }
 
         public void Unbind()
         {
+            if (boundJet != null)
+            {
+                boundJet.OnFlapChangeRefused -= HandleFlapRefused;
+            }
             boundJet = null;
             aimCamera = null;
+        }
+
+        private void HandleFlapRefused(string _)
+        {
+            if (boundJet != null)
+            {
+                requestedFlaps = boundJet.CurrentFlapSetting;
+            }
         }
 
         public void SetSuppressMouseAim(bool suppress)
@@ -192,34 +218,44 @@ namespace JetCombat.Input
             afterburnerToggled = !afterburnerToggled;
         }
 
+        private void HandleDragChutePerformed(InputAction.CallbackContext ctx)
+        {
+            if (boundJet != null)
+            {
+                boundJet.ToggleDragChute();
+            }
+        }
+
         private void HandleFlapsUpPerformed(InputAction.CallbackContext ctx)
         {
             if (boundJet == null) return;
             int current = (int)boundJet.CurrentFlapSetting;
-            requestedFlaps = (FlapSetting)Mathf.Max(0, current - 1);
-            // Reset requestedFlaps to match if extension is later refused, so no key press is swallowed.
+            requestedFlaps = (FlapSetting)((current + 3) % 4);
+            SendImmediateFlapInput();
         }
 
         private void HandleFlapsDownPerformed(InputAction.CallbackContext ctx)
         {
             if (boundJet == null) return;
             int current = (int)boundJet.CurrentFlapSetting;
-            FlapSetting next = (FlapSetting)Mathf.Min((int)FlapSetting.Landing, current + 1);
-            if (next != boundJet.CurrentFlapSetting)
+            requestedFlaps = (FlapSetting)((current + 1) % 4);
+            SendImmediateFlapInput();
+        }
+
+        private void SendImmediateFlapInput()
+        {
+            FlightControlInput immediate = new FlightControlInput
             {
-                requestedFlaps = next;
-                FlightControlInput immediate = new FlightControlInput
-                {
-                    Pitch = smoothedPitch,
-                    Roll = smoothedRoll,
-                    Yaw = smoothedYaw,
-                    ThrottleDelta = throttleAction.ReadValue<float>(),
-                    TrimDelta = pitchTrimAction != null ? pitchTrimAction.ReadValue<float>() : 0f,
-                    Airbrake = airbrakeAction.IsPressed(),
-                    Flaps = requestedFlaps
-                };
-                boundJet.SetControlInput(immediate);
-            }
+                Pitch = smoothedPitch,
+                Roll = smoothedRoll,
+                Yaw = smoothedYaw,
+                ThrottleDelta = throttleAction.ReadValue<float>(),
+                Afterburner = afterburnerToggled,
+                TrimDelta = pitchTrimAction != null ? pitchTrimAction.ReadValue<float>() : 0f,
+                Airbrake = airbrakeAction.IsPressed(),
+                Flaps = requestedFlaps
+            };
+            boundJet.SetControlInput(immediate);
         }
 
         private void HandleGearPerformed(InputAction.CallbackContext ctx)

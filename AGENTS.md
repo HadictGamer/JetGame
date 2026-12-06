@@ -16,3 +16,6 @@
 - Target: 60 FPS at 1080p on a GTX 1650 with 16 GB RAM on Medium
 - Slow-motion replays are local only and never change game time for other players
 - Flight stability assist stays small; the player has the most control.
+- Airbrake and drag chute values live in JetData; DragChute uses a pre-created child mesh with zero per-frame allocation.
+- Chute models and animations are replaced at the polish stage.
+- Update CONTROLS.md whenever any input changes; keep it a short Key | What it does cheat sheet (max 5 words per action, no notes).
