@@ -22,8 +22,10 @@ namespace JetCombat.Flight
     [CreateAssetMenu(fileName = "JetData", menuName = "Jet Combat/Jet Data")]
     public class JetData : ScriptableObject
     {
-        [Header("Mass & Damping")]
+        [Header("Mass, Inertia & Damping")]
         [Min(100f)] public float mass = 10000f;
+        public Vector3 centerOfMass = new Vector3(0f, 0f, -0.2f);
+        public Vector3 inertiaTensor = new Vector3(48000f, 58000f, 16000f);
         [Min(0f)] public float linearDamping = 0.015f;
         [Min(0f)] public float angularDamping = 0.6f;
 
@@ -70,7 +72,6 @@ namespace JetCombat.Flight
         public FlapProfile combatFlaps = new FlapProfile { liftAoABonus = 3.5f, turnAgilityBonus = 0.28f, dragBonus = 0.02f, maxSpeed = 175f };
         public FlapProfile takeoffFlaps = new FlapProfile { liftAoABonus = 6.5f, turnAgilityBonus = 0.12f, dragBonus = 0.05f, maxSpeed = 125f };
         public FlapProfile landingFlaps = new FlapProfile { liftAoABonus = 9.5f, turnAgilityBonus = 0.05f, dragBonus = 0.11f, maxSpeed = 95f };
-        [Min(0.1f)] public float flapOverspeedDamageDelay = 1.5f;
 
         [Header("Landing Gear & Ground Handling")]
         [Min(0f)] public float gearDragBonus = 0.03f;

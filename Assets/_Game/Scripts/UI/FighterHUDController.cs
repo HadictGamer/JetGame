@@ -34,6 +34,10 @@ namespace JetCombat.UI
         private PlayerJetInput playerInput;
         private JetCameraController cameraController;
         private float peakG = 1f;
+        private float peakPitchRate;
+        private float peakTurnRate;
+        private string flapRefusalText = string.Empty;
+        private float flapRefusalTimer;
 
         public void Bind(
             FlightController jet,
@@ -42,10 +46,24 @@ namespace JetCombat.UI
             JetCameraController camCtrl,
             UnityEngine.Camera cam)
         {
+            if (flightController != null)
+            {
+                flightController.OnFlapChangeRefused -= HandleFlapRefused;
+            }
+
             flightController = jet;
             playerInput = input;
             cameraController = camCtrl;
             peakG = 1f;
+            peakPitchRate = 0f;
+            peakTurnRate = 0f;
+            flapRefusalTimer = 0f;
+            flapRefusalText = string.Empty;
+
+            if (flightController != null)
+            {
+                flightController.OnFlapChangeRefused += HandleFlapRefused;
+            }
 
             if (headingTapeUI != null) headingTapeUI.Bind(jet);
             if (pitchLadderUI != null) pitchLadderUI.Bind(jet);
@@ -53,6 +71,12 @@ namespace JetCombat.UI
             if (flightWarningsUI != null) flightWarningsUI.Bind(jet);
 
             gameObject.SetActive(jet != null);
+        }
+
+        private void HandleFlapRefused(string message)
+        {
+            flapRefusalText = message;
+            flapRefusalTimer = 2.5f;
         }
 
         public void Unbind()
@@ -90,18 +114,24 @@ namespace JetCombat.UI
             {
                 float g = flightController.GForce;
                 if (Mathf.Abs(g) > Mathf.Abs(peakG)) peakG = g;
-                gMeterText.text = $"G {g:0.0}  (MAX {peakG:0.0}) | AoA {flightController.AngleOfAttack:0.0}°";
+                if (flightController.PitchRateDeg > peakPitchRate) peakPitchRate = flightController.PitchRateDeg;
+                if (flightController.TurnRateDeg > peakTurnRate) peakTurnRate = flightController.TurnRateDeg;
+                gMeterText.text = $"G {g:0.0} (MAX {peakG:0.0}) | AoA {flightController.AngleOfAttack:0.0}° | PITCH {flightController.PitchRateDeg:0.0}°/s (MAX {peakPitchRate:0.0}) | TURN {flightController.TurnRateDeg:0.0}°/s (MAX {peakTurnRate:0.0})";
+            }
+
+            if (flapRefusalTimer > 0f)
+            {
+                flapRefusalTimer -= Time.unscaledDeltaTime;
             }
 
             if (statusText != null)
             {
                 string camMode = cameraController != null ? cameraController.CurrentMode.ToString().ToUpperInvariant() : "CHASE";
                 string ctrlMode = playerInput != null && playerInput.MouseAimEnabled ? "MOUSE-AIM [M]" : "STICK/KEY [M]";
-                string flapText = flightController.FlapsDamaged
-                    ? "JAMMED"
-                    : flightController.CurrentFlapSetting.ToString().ToUpperInvariant();
+                string flapText = flightController.CurrentFlapSetting.ToString().ToUpperInvariant();
                 string postStall = flightController.PostStallActive ? " | POST-STALL" : string.Empty;
-                statusText.text = $"CAM: {camMode} [V] | {ctrlMode}{postStall}\nGEAR: {(flightController.GearDeployed ? "DN" : "UP")} | FLAPS: {flapText} | TRIM: {flightController.PitchTrim:+0.00;-0.00;0.00} | BRK: {(flightController.AirbrakeActive ? "ON" : "OFF")}";
+                string refused = flapRefusalTimer > 0f ? $" | {flapRefusalText}" : string.Empty;
+                statusText.text = $"CAM: {camMode} [V] | {ctrlMode}{postStall}{refused}\nGEAR: {(flightController.GearDeployed ? "DN" : "UP")} | FLAPS: {flapText} | TRIM: {flightController.PitchTrim:+0.00;-0.00;0.00} | BRK: {(flightController.AirbrakeActive ? "ON" : "OFF")}";
             }
 
             UpdateMouseAimReticle();

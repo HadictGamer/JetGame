@@ -17,7 +17,6 @@ namespace JetCombat.Flight
         private FlightControlInput currentInput;
         private Vector3 previousVelocity;
         private float throttle;
-        private float flapOverspeedTimer;
         private bool gearDeployed;
 
         public JetData Data => jetData;
@@ -32,15 +31,17 @@ namespace JetCombat.Flight
         public bool AirbrakeActive => currentInput.Airbrake;
         public float PitchTrim { get; private set; }
         public FlapSetting CurrentFlapSetting { get; private set; }
-        public bool FlapsDamaged { get; private set; }
         public bool PostStallActive { get; private set; }
+        public float PitchRateDeg { get; private set; }
+        public float TurnRateDeg { get; private set; }
 
         public float ElevatorDeflection { get; private set; }
         public float AileronDeflection { get; private set; }
         public float RudderDeflection { get; private set; }
-        public float FlapDeflection => FlapsDamaged ? 0f : (int)CurrentFlapSetting / (float)FlapSetting.Landing;
+        public float FlapDeflection => (int)CurrentFlapSetting / (float)FlapSetting.Landing;
 
         public event Action<bool> OnGearChanged;
+        public event Action<string> OnFlapChangeRefused;
 
         private void Awake()
         {
@@ -60,6 +61,12 @@ namespace JetCombat.Flight
             if (jetData == null) return;
 
             rb.mass = jetData.mass;
+            rb.centerOfMass = jetData.centerOfMass;
+            if (jetData.inertiaTensor.x > 1f && jetData.inertiaTensor.y > 1f && jetData.inertiaTensor.z > 1f)
+            {
+                rb.inertiaTensor = jetData.inertiaTensor;
+                rb.inertiaTensorRotation = Quaternion.identity;
+            }
             rb.linearDamping = jetData.linearDamping;
             rb.angularDamping = jetData.angularDamping;
             rb.useGravity = true;
@@ -94,7 +101,7 @@ namespace JetCombat.Flight
 
             UpdateThrottle(dt);
             UpdateTrim(dt);
-            FlapProfile activeFlapProfile = UpdateFlaps(dt);
+            FlapProfile activeFlapProfile = UpdateFlaps();
             UpdateTelemetry(velocity, dt);
 
             Vector3 localVelocity = transform.InverseTransformDirection(velocity);
@@ -124,47 +131,33 @@ namespace JetCombat.Flight
             }
         }
 
-        private FlapProfile UpdateFlaps(float dt)
+        private FlapProfile UpdateFlaps()
         {
-            if (FlapsDamaged)
-            {
-                CurrentFlapSetting = FlapSetting.Up;
-                return jetData.upFlaps;
-            }
-
             FlapSetting requested = currentInput.Flaps;
             if (requested != CurrentFlapSetting)
             {
-                FlapProfile requestedProfile = jetData.GetFlapProfile(requested);
-                // Block extending flaps beyond their maximum safe airspeed.
-                if (requested > CurrentFlapSetting && Speed > requestedProfile.maxSpeed)
+                if (requested < CurrentFlapSetting)
                 {
-                    requested = CurrentFlapSetting;
+                    // Retracting flaps is always allowed at any speed.
+                    CurrentFlapSetting = requested;
                 }
                 else
                 {
-                    CurrentFlapSetting = requested;
-                    flapOverspeedTimer = 0f;
+                    FlapProfile requestedProfile = jetData.GetFlapProfile(requested);
+                    if (Speed <= requestedProfile.maxSpeed)
+                    {
+                        CurrentFlapSetting = requested;
+                    }
+                    else
+                    {
+                        // Refuse extension above maxSpeed and revert input request so next press isn't swallowed.
+                        currentInput.Flaps = CurrentFlapSetting;
+                        OnFlapChangeRefused?.Invoke($"FLAPS REFUSED: {requested.ToString().ToUpperInvariant()} MAX {requestedProfile.maxSpeed:0} m/s");
+                    }
                 }
             }
 
-            FlapProfile activeProfile = jetData.GetFlapProfile(CurrentFlapSetting);
-            if (CurrentFlapSetting != FlapSetting.Up && Speed > activeProfile.maxSpeed)
-            {
-                flapOverspeedTimer += dt;
-                if (flapOverspeedTimer >= jetData.flapOverspeedDamageDelay)
-                {
-                    FlapsDamaged = true;
-                    CurrentFlapSetting = FlapSetting.Up;
-                    activeProfile = jetData.upFlaps;
-                }
-            }
-            else
-            {
-                flapOverspeedTimer = 0f;
-            }
-
-            return activeProfile;
+            return jetData.GetFlapProfile(CurrentFlapSetting);
         }
 
         private void UpdateTelemetry(Vector3 velocity, float dt)
@@ -173,6 +166,13 @@ namespace JetCombat.Flight
             float forwardRef = Mathf.Max(Mathf.Abs(localVel.z), 1f);
             AngleOfAttack = Speed > 1f
                 ? Mathf.Atan2(-localVel.y, forwardRef) * Mathf.Rad2Deg
+                : 0f;
+
+            Vector3 localAngVel = transform.InverseTransformDirection(rb.angularVelocity);
+            PitchRateDeg = Mathf.Abs(localAngVel.x * Mathf.Rad2Deg);
+            Vector3 horizVel = new Vector3(velocity.x, 0f, velocity.z);
+            TurnRateDeg = horizVel.sqrMagnitude > 25f
+                ? Mathf.Abs(rb.angularVelocity.y * Mathf.Rad2Deg)
                 : 0f;
 
             Vector3 acceleration = dt > 0f ? (velocity - previousVelocity) / dt : Vector3.zero;

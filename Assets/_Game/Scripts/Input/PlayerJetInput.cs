@@ -147,12 +147,6 @@ namespace JetCombat.Input
         {
             if (flightMap == null || boundJet == null) return;
 
-            // Keep requestedFlaps synced if overspeed blocked or damaged flaps.
-            if (boundJet.FlapsDamaged)
-            {
-                requestedFlaps = FlapSetting.Up;
-            }
-
             float pitch = pitchAction.ReadValue<float>();
             if (invertPitch) pitch = -pitch;
             float roll = rollAction.ReadValue<float>();
@@ -192,13 +186,29 @@ namespace JetCombat.Input
             if (boundJet == null) return;
             int current = (int)boundJet.CurrentFlapSetting;
             requestedFlaps = (FlapSetting)Mathf.Max(0, current - 1);
+            // Reset requestedFlaps to match if extension is later refused, so no key press is swallowed.
         }
 
         private void HandleFlapsDownPerformed(InputAction.CallbackContext ctx)
         {
             if (boundJet == null) return;
             int current = (int)boundJet.CurrentFlapSetting;
-            requestedFlaps = (FlapSetting)Mathf.Min((int)FlapSetting.Landing, current + 1);
+            FlapSetting next = (FlapSetting)Mathf.Min((int)FlapSetting.Landing, current + 1);
+            if (next != boundJet.CurrentFlapSetting)
+            {
+                requestedFlaps = next;
+                FlightControlInput immediate = new FlightControlInput
+                {
+                    Pitch = smoothedPitch,
+                    Roll = smoothedRoll,
+                    Yaw = smoothedYaw,
+                    ThrottleDelta = throttleAction.ReadValue<float>(),
+                    TrimDelta = pitchTrimAction != null ? pitchTrimAction.ReadValue<float>() : 0f,
+                    Airbrake = airbrakeAction.IsPressed(),
+                    Flaps = requestedFlaps
+                };
+                boundJet.SetControlInput(immediate);
+            }
         }
 
         private void HandleGearPerformed(InputAction.CallbackContext ctx)

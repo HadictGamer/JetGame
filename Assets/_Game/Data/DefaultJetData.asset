@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: DefaultJetData
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Flight.JetData
   mass: 10000
+  centerOfMass: {x: 0, y: 0, z: -0.2}
+  inertiaTensor: {x: 48000, y: 58000, z: 16000}
   linearDamping: 0.02
   angularDamping: 2.5
   maxThrust: 95000
@@ -60,7 +62,6 @@ MonoBehaviour:
     turnAgilityBonus: 0.05
     dragBonus: 0.11
     maxSpeed: 95
-  flapOverspeedDamageDelay: 1.5
   gearDragBonus: 0.03
   gearTransitionTime: 0.6
   brakeForce: 58000

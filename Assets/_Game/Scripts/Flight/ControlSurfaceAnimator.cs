@@ -257,8 +257,8 @@ namespace JetCombat.Flight
             aileronLeft.UpdateDeflection(flightController.AileronDeflection, dt);
             aileronRight.UpdateDeflection(flightController.AileronDeflection, dt);
             rudder.UpdateDeflection(flightController.RudderDeflection, dt);
-            flapLeft.UpdateFlap(flightController.CurrentFlapSetting, flightController.FlapsDamaged, dt);
-            flapRight.UpdateFlap(flightController.CurrentFlapSetting, flightController.FlapsDamaged, dt);
+            flapLeft.UpdateFlap(flightController.CurrentFlapSetting, false, dt);
+            flapRight.UpdateFlap(flightController.CurrentFlapSetting, false, dt);
         }
 
         private void OnDrawGizmosSelected()

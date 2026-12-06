@@ -207,8 +207,8 @@ Rigidbody:
   m_Mass: 10000
   m_LinearDamping: 0.02
   m_AngularDamping: 2.5
-  m_CenterOfMass: {x: 0, y: 0, z: 0}
-  m_InertiaTensor: {x: 1, y: 1, z: 1}
+  m_CenterOfMass: {x: 0, y: 0, z: -0.2}
+  m_InertiaTensor: {x: 48000, y: 58000, z: 16000}
   m_InertiaRotation: {x: 0, y: 0, z: 0, w: 1}
   m_IncludeLayers:
     serializedVersion: 2
@@ -216,8 +216,8 @@ Rigidbody:
   m_ExcludeLayers:
     serializedVersion: 2
     m_Bits: 0
-  m_ImplicitCom: 1
-  m_ImplicitTensor: 1
+  m_ImplicitCom: 0
+  m_ImplicitTensor: 0
   m_UseGravity: 1
   m_IsKinematic: 0
   m_Interpolate: 1
@@ -250,15 +250,27 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Flight.LandingGearController
   flightController: {fileID: 2589308109674334100}
-  gearVisuals:
-  - {fileID: 1897663187775795746}
-  - {fileID: 4752137122740711270}
-  - {fileID: 4269528757227928137}
-  gearColliders:
-  - {fileID: 3555117222593962344}
-  - {fileID: 73980596545072972}
-  - {fileID: 1969247670317493506}
-  retractedLocalScale: {x: 1, y: 0.05, z: 1}
+  gearFront:
+    gearTransform: {fileID: 1897663187775795746}
+    wheelCollider: {fileID: 3555117222593962344}
+    foldAxis: {x: 1, y: 0, z: 0}
+    foldAngle: 100
+    invert: 0
+    duration: 3
+  gearLeft:
+    gearTransform: {fileID: 4752137122740711270}
+    wheelCollider: {fileID: 73980596545072972}
+    foldAxis: {x: 0, y: 0, z: 1}
+    foldAngle: 95
+    invert: 0
+    duration: 3
+  gearRight:
+    gearTransform: {fileID: 4269528757227928137}
+    wheelCollider: {fileID: 1969247670317493506}
+    foldAxis: {x: 0, y: 0, z: 1}
+    foldAngle: 95
+    invert: 1
+    duration: 3
 --- !u!114 &8173941118188830767
 MonoBehaviour:
   m_ObjectHideFlags: 0

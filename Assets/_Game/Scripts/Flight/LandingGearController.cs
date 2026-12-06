@@ -1,18 +1,93 @@
+using System;
 using UnityEngine;
 
 namespace JetCombat.Flight
 {
+    [Serializable]
+    public class GearFoldSettings
+    {
+        public Transform gearTransform;
+        public Collider wheelCollider;
+        public Vector3 foldAxis = Vector3.right;
+        [Range(0f, 180f)] public float foldAngle = 95f;
+        public bool invert;
+        [Min(0.1f)] public float duration = 3f;
+
+        private Quaternion deployedRotation;
+        private float retractProgress; // 0 = deployed, 1 = retracted
+        private bool initialized;
+
+        public void Initialize(bool startDeployed)
+        {
+            if (gearTransform != null)
+            {
+                deployedRotation = gearTransform.localRotation;
+                initialized = true;
+            }
+            retractProgress = startDeployed ? 0f : 1f;
+            Apply(startDeployed);
+        }
+
+        public void Update(bool targetDeployed, float deltaTime)
+        {
+            if (!initialized && gearTransform != null) Initialize(targetDeployed);
+
+            float target = targetDeployed ? 0f : 1f;
+            if (!Mathf.Approximately(retractProgress, target))
+            {
+                float step = deltaTime / Mathf.Max(duration, 0.1f);
+                retractProgress = Mathf.MoveTowards(retractProgress, target, step);
+                Apply(targetDeployed);
+            }
+        }
+
+        private void Apply(bool targetDeployed)
+        {
+            if (wheelCollider != null)
+            {
+                wheelCollider.enabled = retractProgress < 0.5f;
+            }
+
+            if (gearTransform != null)
+            {
+                float sign = invert ? -1f : 1f;
+                Vector3 axis = foldAxis.sqrMagnitude > 0.0001f ? foldAxis.normalized : Vector3.right;
+                float angle = retractProgress * foldAngle * sign;
+                gearTransform.localRotation = deployedRotation * Quaternion.AngleAxis(angle, axis);
+            }
+        }
+    }
+
     /// <summary>
-    /// Animates primitive landing gear and toggles its colliders in response to FlightController gear state.
+    /// Rotates Gear_Front, Gear_L, and Gear_R around their top pivots over ~3 seconds without scaling.
     /// </summary>
     public class LandingGearController : MonoBehaviour
     {
         [SerializeField] private FlightController flightController;
-        [SerializeField] private Transform[] gearVisuals;
-        [SerializeField] private Collider[] gearColliders;
-        [SerializeField] private Vector3 retractedLocalScale = new Vector3(1f, 0.05f, 1f);
 
-        private float deployProgress = 1f;
+        [Header("Gear Folding Settings")]
+        [SerializeField] private GearFoldSettings gearFront = new GearFoldSettings
+        {
+            foldAxis = Vector3.right,
+            foldAngle = 100f,
+            invert = false,
+            duration = 3f
+        };
+        [SerializeField] private GearFoldSettings gearLeft = new GearFoldSettings
+        {
+            foldAxis = Vector3.forward,
+            foldAngle = 95f,
+            invert = false,
+            duration = 3f
+        };
+        [SerializeField] private GearFoldSettings gearRight = new GearFoldSettings
+        {
+            foldAxis = Vector3.forward,
+            foldAngle = 95f,
+            invert = true,
+            duration = 3f
+        };
+
         private bool targetDeployed = true;
 
         private void Awake()
@@ -29,9 +104,11 @@ namespace JetCombat.Flight
             {
                 flightController.OnGearChanged += HandleGearChanged;
                 targetDeployed = flightController.GearDeployed;
-                deployProgress = targetDeployed ? 1f : 0f;
-                ApplyState();
             }
+
+            gearFront.Initialize(targetDeployed);
+            gearLeft.Initialize(targetDeployed);
+            gearRight.Initialize(targetDeployed);
         }
 
         private void OnDisable()
@@ -49,45 +126,10 @@ namespace JetCombat.Flight
 
         private void Update()
         {
-            float transitionTime = flightController != null && flightController.Data != null
-                ? flightController.Data.gearTransitionTime
-                : 0.5f;
-
-            float target = targetDeployed ? 1f : 0f;
-            if (!Mathf.Approximately(deployProgress, target))
-            {
-                deployProgress = Mathf.MoveTowards(deployProgress, target, Time.deltaTime / Mathf.Max(transitionTime, 0.05f));
-                ApplyState();
-            }
-        }
-
-        private void ApplyState()
-        {
-            bool collidersActive = deployProgress > 0.5f;
-
-            if (gearColliders != null)
-            {
-                for (int i = 0; i < gearColliders.Length; i++)
-                {
-                    if (gearColliders[i] != null)
-                    {
-                        gearColliders[i].enabled = collidersActive;
-                    }
-                }
-            }
-
-            if (gearVisuals != null)
-            {
-                Vector3 scale = Vector3.Lerp(retractedLocalScale, Vector3.one, deployProgress);
-                for (int i = 0; i < gearVisuals.Length; i++)
-                {
-                    if (gearVisuals[i] != null)
-                    {
-                        gearVisuals[i].localScale = scale;
-                        gearVisuals[i].gameObject.SetActive(deployProgress > 0.02f);
-                    }
-                }
-            }
+            float dt = Time.deltaTime;
+            gearFront.Update(targetDeployed, dt);
+            gearLeft.Update(targetDeployed, dt);
+            gearRight.Update(targetDeployed, dt);
         }
     }
 }
