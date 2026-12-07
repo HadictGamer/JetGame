@@ -22,6 +22,16 @@ namespace JetCombat.Flight
         [Min(0f)] public float maxSpeed;
     }
 
+    [Serializable]
+    public struct WheelSuspensionSettings
+    {
+        [Min(1000f)] public float spring;
+        [Min(100f)] public float damper;
+        [Range(0.35f, 0.5f)] public float travel;
+        [Range(0.2f, 0.35f)] public float sag;
+        [Min(0.05f)] public float wheelRadius;
+    }
+
     /// <summary>
     /// Holds all physical, aerodynamic, control surface, flap, trim, and assist parameters for an aircraft.
     /// </summary>
@@ -30,7 +40,7 @@ namespace JetCombat.Flight
     {
         [Header("Mass, Inertia & Damping")]
         [Min(100f)] public float mass = 10000f;
-        public Vector3 centerOfMass = new Vector3(0f, 0f, -0.2f);
+        public Vector3 centerOfMass = new Vector3(0f, 0f, 0.25f);
         public Vector3 inertiaTensor = new Vector3(48000f, 58000f, 16000f);
         [Min(0f)] public float linearDamping = 0.015f;
         [Min(0f)] public float angularDamping = 0.6f;
@@ -97,7 +107,7 @@ namespace JetCombat.Flight
         public FlapProfile landingFlaps = new FlapProfile { liftAoABonus = 9.5f, liftGain = 1.55f, dragFactor = 2.40f, dragBonus = 0.09f, controlAuthority = 0.60f, maxPitchRate = 35f, maxSpeed = 95f };
 
         [Header("Landing Gear & Ground Handling")]
-        [Min(0f)] public float gearDragBonus = 0.03f;
+        [Min(0f)] public float gearDragBonus = 0.018f;
         [Min(0.1f)] public float gearTransitionTime = 0.6f;
         [Tooltip("Wheel braking force in Newtons (58,000 N stops a 10,000 kg landing roll in ~600 m).")]
         [Min(0f)] public float brakeForce = 58000f;
@@ -105,6 +115,24 @@ namespace JetCombat.Flight
         [Range(0f, 60f)] public float steerAngle = 35f;
         [Tooltip("Sideways tyre grip strength (1/s) while grounded.")]
         [Min(0f)] public float sidewaysTyreGrip = 12f;
+
+        [Header("Wheel Suspension")]
+        public WheelSuspensionSettings frontWheelSuspension = new WheelSuspensionSettings
+        {
+            spring = 208500f,
+            damper = 38800f,
+            travel = 0.42f,
+            sag = 0.28f,
+            wheelRadius = 0.25f
+        };
+        public WheelSuspensionSettings mainWheelSuspension = new WheelSuspensionSettings
+        {
+            spring = 312800f,
+            damper = 58200f,
+            travel = 0.42f,
+            sag = 0.28f,
+            wheelRadius = 0.25f
+        };
 
         [Header("Light Stability Assist (Fades at High AoA)")]
         [Range(0f, 1f)] public float stabilityAssistStrength = 0.15f;

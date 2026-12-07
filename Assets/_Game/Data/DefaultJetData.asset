@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: DefaultJetData
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Flight.JetData
   mass: 10000
-  centerOfMass: {x: 0, y: 0, z: -0.2}
+  centerOfMass: {x: 0, y: 0, z: 0.25}
   inertiaTensor: {x: 48000, y: 58000, z: 16000}
   linearDamping: 0.02
   angularDamping: 2.5
@@ -89,11 +89,23 @@ MonoBehaviour:
     controlAuthority: 0.6
     maxPitchRate: 35
     maxSpeed: 95
-  gearDragBonus: 0.03
+  gearDragBonus: 0.018
   gearTransitionTime: 0.6
   brakeForce: 58000
   steerAngle: 35
   sidewaysTyreGrip: 12
+  frontWheelSuspension:
+    spring: 208500
+    damper: 38800
+    travel: 0.42
+    sag: 0.28
+    wheelRadius: 0.25
+  mainWheelSuspension:
+    spring: 312800
+    damper: 58200
+    travel: 0.42
+    sag: 0.28
+    wheelRadius: 0.25
   stabilityAssistStrength: 0.15
   pitchRateDamping: 38000
   rollRateDamping: 42000

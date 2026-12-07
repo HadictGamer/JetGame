@@ -19,6 +19,7 @@ namespace JetCombat.Flight
         private DragChuteController dragChuteController;
         private FlightControlInput currentInput;
         private Vector3 previousVelocity;
+        private float prevFixedSpeed;
         private float throttle;
         private bool gearDeployed;
 
@@ -87,6 +88,7 @@ namespace JetCombat.Flight
             rb.angularDamping = jetData.angularDamping;
             rb.useGravity = true;
             rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         }
 
         public void SetControlInput(in FlightControlInput input)
@@ -122,6 +124,8 @@ namespace JetCombat.Flight
             float dt = Time.fixedDeltaTime;
             Vector3 velocity = rb.linearVelocity;
             Speed = velocity.magnitude;
+            if (prevFixedSpeed - Speed > 40f) Debug.LogWarning($"[SpeedDrop] {prevFixedSpeed:0.0} -> {Speed:0.0} m/s\n{Environment.StackTrace}");
+            prevFixedSpeed = Speed;
             Altitude = transform.position.y;
 
             long tAb = FrameSpikeLogger.Begin();
@@ -290,7 +294,8 @@ namespace JetCombat.Flight
                             + jetData.inducedDragFactor * liftCoeff * liftCoeff
                             + transonicWaveDrag) * Mathf.Max(0.1f, flapProfile.dragFactor)
                             + flapProfile.dragBonus;
-            if (gearDeployed) dragCoeff += jetData.gearDragBonus;
+            float gearDeploy = gearController != null ? gearController.DeployProgress : (gearDeployed ? 1f : 0f);
+            dragCoeff += jetData.gearDragBonus * gearDeploy;
             if (absAoA > jetData.stallAoA)
             {
                 float sinAoA = Mathf.Sin(Mathf.Clamp(absAoA, 0f, 90f) * Mathf.Deg2Rad);
@@ -412,8 +417,8 @@ namespace JetCombat.Flight
 
         private void ApplyGroundHandling(Vector3 velocity, Vector3 localVelocity, float forwardSpeed, float dt)
         {
-            if (!gearDeployed || !IsGrounded || dt <= 0f) return;
-            if (gearController != null && !gearController.IsFullyExtended) return;
+            if (!gearDeployed || dt <= 0f) return;
+            if (gearController == null || !gearController.IsFullyExtended || !gearController.AnyWheelGrounded) return;
 
             // Strong sideways tyre grip so the jet tracks where the nose points on the ground.
             float lateralSpeed = localVelocity.x;
@@ -443,7 +448,8 @@ namespace JetCombat.Flight
                 {
                     float maxStopForce = horizSpeed * rb.mass / dt;
                     float appliedBrake = Mathf.Min(jetData.brakeForce, maxStopForce);
-                    rb.AddForce(-horizVel.normalized * appliedBrake, ForceMode.Force);
+                    Vector3 wheelContactPos = transform.position - transform.up * 1.6f;
+                    rb.AddForceAtPosition(-horizVel.normalized * appliedBrake, wheelContactPos, ForceMode.Force);
                 }
             }
         }
