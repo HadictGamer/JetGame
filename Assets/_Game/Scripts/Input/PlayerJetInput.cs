@@ -41,6 +41,7 @@ namespace JetCombat.Input
         private FlapSetting requestedFlaps = FlapSetting.Up;
         private bool afterburnerToggled;
         private bool suppressMouseAim;
+        private bool inputBlocked;
         private float smoothedPitch;
         private float smoothedRoll;
         private float smoothedYaw;
@@ -167,6 +168,19 @@ namespace JetCombat.Input
             suppressMouseAim = suppress;
         }
 
+        public void SetInputBlocked(bool blocked)
+        {
+            inputBlocked = blocked;
+            if (blocked && boundJet != null)
+            {
+                smoothedPitch = 0f;
+                smoothedRoll = 0f;
+                smoothedYaw = 0f;
+                afterburnerToggled = false;
+                boundJet.SetControlInput(new FlightControlInput { Flaps = requestedFlaps });
+            }
+        }
+
         public void SetMouseAimEnabled(bool enabled)
         {
             if (mouseAimEnabled == enabled) return;
@@ -176,7 +190,7 @@ namespace JetCombat.Input
 
         private void Update()
         {
-            if (flightMap == null || boundJet == null) return;
+            if (flightMap == null || boundJet == null || inputBlocked) return;
 
             float pitch = pitchAction.ReadValue<float>();
             if (invertPitch) pitch = -pitch;

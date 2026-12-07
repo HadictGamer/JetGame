@@ -45,3 +45,5 @@
 | `F2` | Toggle camera smoothing |
 | `F3` | Cycle graphics quality |
 | `F10` | Toggle spike logger |
+| `K` | Damage jet part |
+| `R` | Respawn and reset jet |

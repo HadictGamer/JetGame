@@ -1,4 +1,5 @@
 using System;
+using JetCombat.Damage;
 using JetCombat.Diagnostics;
 using UnityEngine;
 
@@ -17,6 +18,7 @@ namespace JetCombat.Flight
         private Rigidbody rb;
         private LandingGearController gearController;
         private DragChuteController dragChuteController;
+        private DamageReceiver damageReceiver;
         private FlightControlInput currentInput;
         private Vector3 previousVelocity;
         private float prevFixedSpeed;
@@ -39,6 +41,7 @@ namespace JetCombat.Flight
         public bool GearDeployed => gearDeployed;
         public bool AirbrakeActive => currentInput.Airbrake;
         public float AirbrakeAmount { get; private set; }
+        public float BrakeDipRatio { get; private set; }
         public bool DragChuteDeployed => dragChuteController != null && dragChuteController.IsAnyDeployed;
         public ChuteStage DragChuteStage => dragChuteController != null ? dragChuteController.CurrentStage : ChuteStage.None;
         public bool IsGrounded { get; private set; }
@@ -62,6 +65,7 @@ namespace JetCombat.Flight
             rb = GetComponent<Rigidbody>();
             gearController = GetComponent<LandingGearController>();
             dragChuteController = GetComponent<DragChuteController>();
+            damageReceiver = GetComponent<DamageReceiver>();
             gearDeployed = startWithGearDeployed;
             Fuel = jetData != null ? jetData.maxFuel : 3500f;
             ApplyRigidbodySettings();
@@ -160,9 +164,10 @@ namespace JetCombat.Flight
         {
             throttle = Mathf.Clamp01(throttle + currentInput.ThrottleDelta * jetData.throttleResponseRate * dt);
             bool hasFuel = Fuel > 0f;
+            bool engineAlive = damageReceiver == null || damageReceiver.GetCondition(JetPartType.Engine) > 0f;
             bool abRequested = currentInput.Afterburner ||
                                (throttle >= jetData.afterburnerThreshold && currentInput.ThrottleDelta > 0.05f);
-            AfterburnerActive = hasFuel && throttle >= jetData.afterburnerThreshold && abRequested;
+            AfterburnerActive = hasFuel && engineAlive && throttle >= jetData.afterburnerThreshold && abRequested;
 
             if (hasFuel)
             {
@@ -246,13 +251,21 @@ namespace JetCombat.Flight
         private void ApplyThrust(float densityRatio)
         {
             if (Fuel <= 0f) return;
+            if (damageReceiver != null && damageReceiver.IsDestroyed) return;
+
+            float engineMult = 1f;
+            if (damageReceiver != null)
+            {
+                engineMult = damageReceiver.GetCondition(JetPartType.Engine);
+                if (engineMult <= 0f) return;
+            }
 
             float thrustLapse = Mathf.Pow(densityRatio, jetData.altitudeThrustLapseExponent);
             float thrust = AfterburnerActive
                 ? jetData.afterburnerThrust
                 : throttle * jetData.maxThrust;
 
-            rb.AddForce(transform.forward * (thrust * thrustLapse), ForceMode.Force);
+            rb.AddForce(transform.forward * (thrust * thrustLapse * engineMult), ForceMode.Force);
         }
 
         private void ApplyAerodynamics(Vector3 velocity, Vector3 localVelocity, float forwardSpeed, float densityRatio, in FlapProfile flapProfile)
@@ -282,8 +295,19 @@ namespace JetCombat.Flight
             }
 
             float forwardFactor = Mathf.Clamp01(forwardSpeed / Mathf.Max(Speed, 0.1f));
-            float liftMagnitude = dynamicPressure * jetData.wingArea * liftCoeff * Mathf.Max(0.1f, flapProfile.liftGain) * forwardFactor;
+            float wingLCond = damageReceiver != null ? damageReceiver.GetCondition(JetPartType.WingLeft) : 1f;
+            float wingRCond = damageReceiver != null ? damageReceiver.GetCondition(JetPartType.WingRight) : 1f;
+            float wingLiftScale = (wingLCond + wingRCond) * 0.5f;
+
+            float liftMagnitude = dynamicPressure * jetData.wingArea * liftCoeff * Mathf.Max(0.1f, flapProfile.liftGain) * forwardFactor * wingLiftScale;
             rb.AddForce(transform.up * liftMagnitude, ForceMode.Force);
+
+            float wingAsym = wingRCond - wingLCond;
+            if (Mathf.Abs(wingAsym) > 0.01f && liftMagnitude > 1f)
+            {
+                // Roll proportionally toward the more-damaged wing (+Z rolls left, -Z rolls right).
+                rb.AddRelativeTorque(Vector3.forward * (wingAsym * liftMagnitude * 1.6f), ForceMode.Force);
+            }
 
             // Drag: parasitic + induced + transonic wave drag scaled by flap dragFactor + flap/systems drag
             float machDiff = (MachNumber - 1.02f) / 0.14f;
@@ -296,6 +320,13 @@ namespace JetCombat.Flight
                             + flapProfile.dragBonus;
             float gearDeploy = gearController != null ? gearController.DeployProgress : (gearDeployed ? 1f : 0f);
             dragCoeff += jetData.gearDragBonus * gearDeploy;
+            if (wingLiftScale < 0.999f)
+            {
+                float damagedDragBonus = damageReceiver != null && damageReceiver.Data != null
+                    ? damageReceiver.Data.damagedWingDragBonus
+                    : 0.06f;
+                dragCoeff += (1f - wingLiftScale) * damagedDragBonus;
+            }
             if (absAoA > jetData.stallAoA)
             {
                 float sinAoA = Mathf.Sin(Mathf.Clamp(absAoA, 0f, 90f) * Mathf.Deg2Rad);
@@ -340,6 +371,15 @@ namespace JetCombat.Flight
             float pitchAuthority = airspeedSqAuthority * cornerFactor * flapAuth * thrustBonus;
             float rollAuthority = airspeedSqAuthority * Mathf.Lerp(1f, cornerFactor, 0.5f) * Mathf.Lerp(0.75f, 1f, flapProfile.controlAuthority);
             float yawAuthority = airspeedSqAuthority * cornerFactor * flapAuth;
+
+            if (damageReceiver != null)
+            {
+                float tailCond = damageReceiver.GetCondition(JetPartType.Tail);
+                float aileronCond = (damageReceiver.GetCondition(JetPartType.WingLeft) + damageReceiver.GetCondition(JetPartType.WingRight)) * 0.5f;
+                pitchAuthority *= tailCond;
+                yawAuthority *= tailCond;
+                rollAuthority *= aileronCond;
+            }
 
             if (IsStalling && !PostStallActive)
             {
@@ -417,6 +457,7 @@ namespace JetCombat.Flight
 
         private void ApplyGroundHandling(Vector3 velocity, Vector3 localVelocity, float forwardSpeed, float dt)
         {
+            BrakeDipRatio = 0f;
             if (!gearDeployed || dt <= 0f) return;
             if (gearController == null || !gearController.IsFullyExtended || !gearController.AnyWheelGrounded) return;
 
@@ -439,17 +480,46 @@ namespace JetCombat.Flight
                 rb.AddRelativeTorque(Vector3.up * Mathf.Clamp(yawTorque, -120000f, 120000f), ForceMode.Force);
             }
 
-            // Wheel brakes (Airbrake / B key while grounded).
-            if (currentInput.Airbrake && Speed > 0.05f)
+            // Wheel brakes (Airbrake / T key while grounded).
+            if (currentInput.Airbrake)
             {
                 Vector3 horizVel = new Vector3(velocity.x, 0f, velocity.z);
                 float horizSpeed = horizVel.magnitude;
-                if (horizSpeed > 0.05f)
+                float activeThrust = AfterburnerActive ? jetData.afterburnerThrust : throttle * jetData.maxThrust;
+                Vector3 wheelContactPos = transform.position - transform.up * 1.6f;
+                float effectiveBrakeForce = 0f;
+
+                if (horizSpeed < 2.0f && activeThrust <= jetData.brakeHoldMaxThrust)
+                {
+                    Vector3 horizFwd = new Vector3(transform.forward.x, 0f, transform.forward.z);
+                    if (horizFwd.sqrMagnitude > 0.0001f)
+                    {
+                        horizFwd.Normalize();
+                        rb.AddForceAtPosition(-horizFwd * activeThrust, wheelContactPos, ForceMode.Force);
+                    }
+                    if (horizSpeed > 0.001f)
+                    {
+                        rb.AddForce(-horizVel * (rb.mass / dt), ForceMode.Force);
+                    }
+                    effectiveBrakeForce = activeThrust + Mathf.Min(jetData.brakeForce * 0.25f, horizSpeed * rb.mass / dt);
+                }
+                else if (horizSpeed > 0.05f)
                 {
                     float maxStopForce = horizSpeed * rb.mass / dt;
                     float appliedBrake = Mathf.Min(jetData.brakeForce, maxStopForce);
-                    Vector3 wheelContactPos = transform.position - transform.up * 1.6f;
                     rb.AddForceAtPosition(-horizVel.normalized * appliedBrake, wheelContactPos, ForceMode.Force);
+                    effectiveBrakeForce = appliedBrake + Mathf.Min(activeThrust, jetData.brakeHoldMaxThrust);
+                }
+
+                BrakeDipRatio = Mathf.Clamp01(effectiveBrakeForce / Mathf.Max(jetData.afterburnerThrust, 1f));
+                if (BrakeDipRatio > 0.001f && jetData.brakeNoseDipTorque > 0f)
+                {
+                    float noseDownDeg = -Mathf.Asin(Mathf.Clamp(transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+                    float dipHeadroom = 1f - Mathf.Clamp01(noseDownDeg / Mathf.Max(jetData.maxBrakeNoseDipDeg, 0.5f));
+                    if (dipHeadroom > 0.001f)
+                    {
+                        rb.AddRelativeTorque(Vector3.right * (jetData.brakeNoseDipTorque * BrakeDipRatio * dipHeadroom), ForceMode.Force);
+                    }
                 }
             }
         }

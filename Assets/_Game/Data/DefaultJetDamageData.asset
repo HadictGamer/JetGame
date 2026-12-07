@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f4d443b40299074b98c3557215cc93d, type: 3}
+  m_Name: DefaultJetDamageData
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Damage.JetDamageData
+  fuselage:
+    part: 0
+    armour: 18
+    maxEnergyCapacity: 160
+    splashRadius: 2.2
+  engine:
+    part: 1
+    armour: 12
+    maxEnergyCapacity: 120
+    splashRadius: 1.8
+  wingLeft:
+    part: 3
+    armour: 8
+    maxEnergyCapacity: 110
+    splashRadius: 2
+  wingRight:
+    part: 4
+    armour: 8
+    maxEnergyCapacity: 110
+    splashRadius: 2
+  tail:
+    part: 5
+    armour: 8
+    maxEnergyCapacity: 90
+    splashRadius: 1.8
+  gearNose:
+    part: 6
+    armour: 5
+    maxEnergyCapacity: 70
+    splashRadius: 1.2
+  gearLeft:
+    part: 7
+    armour: 5
+    maxEnergyCapacity: 70
+    splashRadius: 1.2
+  gearRight:
+    part: 8
+    armour: 5
+    maxEnergyCapacity: 70
+    splashRadius: 1.2
+  structuralFailureCondition: 0.05
+  fireCondition: 0.1
+  crashImpactSpeed: 35
+  minDamageImpactSpeed: 3
+  safeLandingSinkSpeed: 4
+  safeLandingMaxAngleDeg: 12
+  extremeSinkSpeed: 25
+  extremeImpactSpeed: 60
+  hardLandingWingDamageScale: 0.25
+  impactEnergyScale: 0.000018
+  extremeImpactEnergy: 650
+  bellySideWingMultiplier: 1.35
+  noseEngineMultiplier: 1.4
+  wingScrapeEnergyScale: 0.25
+  damagedWingDragBonus: 0.06
+  debugTestEnergy: 45

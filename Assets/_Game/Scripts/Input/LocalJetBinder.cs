@@ -1,4 +1,5 @@
 using JetCombat.Camera;
+using JetCombat.Damage;
 using JetCombat.Flight;
 using JetCombat.Settings;
 using JetCombat.UI;
@@ -17,6 +18,9 @@ namespace JetCombat.Input
         [SerializeField] private PlayerJetInput playerInput;
         [SerializeField] private JetCameraController cameraController;
         [SerializeField] private FighterHUDController hudController;
+        [SerializeField] private DamageDebugController damageDebugController;
+        [SerializeField] private DamageDebugHUD damageDebugHUD;
+        [SerializeField] private JetRespawnController respawnController;
         [SerializeField] private GraphicsSettingsManager graphicsSettingsManager;
         [SerializeField] private UnityEngine.Camera mainCamera;
 
@@ -90,6 +94,11 @@ namespace JetCombat.Input
             {
                 hudController.Bind(jet, jet.GetComponent<Rigidbody>(), playerInput, cameraController, mainCamera);
             }
+
+            var dmgReceiver = jet.GetComponent<DamageReceiver>();
+            if (damageDebugController != null) damageDebugController.Bind(dmgReceiver, mainCamera);
+            if (damageDebugHUD != null) damageDebugHUD.Bind(dmgReceiver);
+            if (respawnController != null) respawnController.Bind(jet, playerInput);
         }
 
         public void UnbindJet()
@@ -103,6 +112,9 @@ namespace JetCombat.Input
             if (playerInput != null) playerInput.Unbind();
             if (cameraController != null) cameraController.Unbind();
             if (hudController != null) hudController.Unbind();
+            if (damageDebugController != null) damageDebugController.Unbind();
+            if (damageDebugHUD != null) damageDebugHUD.Unbind();
+            if (respawnController != null) respawnController.Unbind();
         }
 
         private void HandleSonicBoom(float intensity, float duration)

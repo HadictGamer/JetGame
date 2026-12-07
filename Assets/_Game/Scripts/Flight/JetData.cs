@@ -109,8 +109,20 @@ namespace JetCombat.Flight
         [Header("Landing Gear & Ground Handling")]
         [Min(0f)] public float gearDragBonus = 0.018f;
         [Min(0.1f)] public float gearTransitionTime = 0.6f;
-        [Tooltip("Wheel braking force in Newtons (58,000 N stops a 10,000 kg landing roll in ~600 m).")]
-        [Min(0f)] public float brakeForce = 58000f;
+        [Tooltip("Wheel braking force in Newtons (combined with WheelCollider brakeTorque to hold up to ~87% military thrust).")]
+        [Min(0f)] public float brakeForce = 85000f;
+        [Tooltip("Brake torque applied to each WheelCollider when holding brake.")]
+        [Min(0f)] public float wheelBrakeTorque = 1200f;
+        [Tooltip("Maximum thrust (N) that stationary wheel brakes can hold on the runway (~87% of maxThrust).")]
+        [Min(0f)] public float brakeHoldMaxThrust = 100000f;
+        [Tooltip("Maximum nose-down dip angle in degrees under full braking on the ground.")]
+        [Range(1f, 8f)] public float maxBrakeNoseDipDeg = 4f;
+        [Tooltip("Additional pitch-down torque applied at full braking effort while grounded.")]
+        [Min(0f)] public float brakeNoseDipTorque = 95000f;
+        [Tooltip("Extra visual nose-gear strut compression in metres under full braking.")]
+        [Range(0f, 0.3f)] public float noseGearBrakeExtraCompress = 0.14f;
+        [Tooltip("Smoothing rate for nose-gear compression visual when engaging or releasing brakes.")]
+        [Min(1f)] public float noseGearCompressionSmoothRate = 6f;
         [Tooltip("Maximum nose-wheel steering angle in degrees (fades out above 60 km/h).")]
         [Range(0f, 60f)] public float steerAngle = 35f;
         [Tooltip("Sideways tyre grip strength (1/s) while grounded.")]

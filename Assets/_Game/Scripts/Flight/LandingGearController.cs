@@ -24,6 +24,9 @@ namespace JetCombat.Flight
         public float DeployProgress => 1f - retractProgress;
         public bool IsWheelGrounded => wheelCollider != null && wheelCollider.enabled && wheelCollider.isGrounded;
         private bool lastGroundedFrictionState = true;
+        private bool lastBrakingState;
+        private WheelSuspensionSettings baseSuspension;
+        private float lastGearCondition = -1f;
 
         public void Initialize(bool startDeployed, WheelSuspensionSettings suspension)
         {
@@ -41,13 +44,16 @@ namespace JetCombat.Flight
             }
 
             retractProgress = startDeployed ? 0f : 1f;
-            Apply(startDeployed);
+            Apply(startDeployed, false, 0f);
         }
 
         private void ApplySuspensionSettings(WheelSuspensionSettings s)
         {
+            baseSuspension = s;
+            lastGearCondition = 1f;
             wheelCollider.mass = 40f;
             wheelCollider.radius = s.wheelRadius;
+            wheelCollider.wheelDampingRate = 0.01f;
             wheelCollider.suspensionDistance = s.travel;
             wheelCollider.suspensionSpring = new JointSpring
             {
@@ -56,33 +62,48 @@ namespace JetCombat.Flight
                 targetPosition = s.sag
             };
 
-            SetWheelFriction(true);
+            lastGroundedFrictionState = false;
+            lastBrakingState = true;
+            SetWheelFriction(true, false);
 
             wheelCollider.motorTorque = 0f;
             wheelCollider.brakeTorque = 0f;
         }
 
-        private void SetWheelFriction(bool grounded)
+        private void SetWheelFriction(bool grounded, bool braking)
         {
-            if (wheelCollider == null || lastGroundedFrictionState == grounded) return;
+            if (wheelCollider == null || (lastGroundedFrictionState == grounded && lastBrakingState == braking)) return;
             lastGroundedFrictionState = grounded;
+            lastBrakingState = braking;
 
             var fwd = wheelCollider.forwardFriction;
-            fwd.stiffness = grounded ? 0.15f : 0f;
+            fwd.stiffness = !grounded ? 0f : (braking ? 0.15f : 0f);
             wheelCollider.forwardFriction = fwd;
 
             var side = wheelCollider.sidewaysFriction;
-            side.stiffness = grounded ? 1.4f : 0f;
+            side.stiffness = grounded ? 0.4f : 0f;
             wheelCollider.sidewaysFriction = side;
         }
 
-        public void Update(bool targetDeployed, float deltaTime, Transform jetRoot, float maxSuspDist)
+        public void Update(bool targetDeployed, float deltaTime, Transform jetRoot, float maxSuspDist, bool braking, float brakeTorque, float extraCompression = 0f, float gearCondition = 1f)
         {
             if (!initialized && gearTransform != null)
             {
                 baseLocalPosition = gearTransform.localPosition;
                 deployedRotation = gearTransform.localRotation;
                 initialized = true;
+            }
+
+            if (wheelCollider != null && !Mathf.Approximately(lastGearCondition, gearCondition))
+            {
+                lastGearCondition = gearCondition;
+                float springScale = Mathf.Lerp(0.15f, 1f, Mathf.Clamp01(gearCondition));
+                wheelCollider.suspensionSpring = new JointSpring
+                {
+                    spring = baseSuspension.spring * springScale,
+                    damper = baseSuspension.damper * springScale,
+                    targetPosition = baseSuspension.sag
+                };
             }
 
             float target = targetDeployed ? 0f : 1f;
@@ -92,17 +113,17 @@ namespace JetCombat.Flight
                 retractProgress = Mathf.MoveTowards(retractProgress, target, step);
             }
 
-            Apply(targetDeployed);
-            UpdateSuspensionVisual(targetDeployed, jetRoot, maxSuspDist);
+            Apply(targetDeployed, braking, brakeTorque);
+            UpdateSuspensionVisual(targetDeployed, jetRoot, maxSuspDist, extraCompression);
         }
 
-        private void Apply(bool targetDeployed)
+        private void Apply(bool targetDeployed, bool braking, float brakeTorque)
         {
             if (wheelCollider != null)
             {
-                wheelCollider.motorTorque = 0f;
-                wheelCollider.brakeTorque = 0f;
-                SetWheelFriction(wheelCollider.isGrounded);
+                wheelCollider.motorTorque = braking ? 0f : 0.0001f;
+                wheelCollider.brakeTorque = braking && wheelCollider.isGrounded ? brakeTorque : 0f;
+                SetWheelFriction(wheelCollider.isGrounded, braking);
             }
 
             if (gearTransform != null)
@@ -114,7 +135,7 @@ namespace JetCombat.Flight
             }
         }
 
-        private void UpdateSuspensionVisual(bool targetDeployed, Transform jetRoot, float maxSuspDist)
+        private void UpdateSuspensionVisual(bool targetDeployed, Transform jetRoot, float maxSuspDist, float extraCompression)
         {
             if (gearTransform == null) return;
 
@@ -124,7 +145,7 @@ namespace JetCombat.Flight
                 wheelCollider.GetWorldPose(out Vector3 wheelWorldPos, out _);
                 float currentLocalY = jetRoot.InverseTransformPoint(wheelWorldPos).y;
                 float fullExtendY = baseWheelLocalY - maxSuspDist;
-                compOffset = Mathf.Clamp(currentLocalY - fullExtendY, 0f, maxSuspDist);
+                compOffset = Mathf.Clamp((currentLocalY - fullExtendY) + extraCompression, 0f, maxSuspDist);
             }
 
             gearTransform.localPosition = baseLocalPosition + Vector3.up * compOffset;
@@ -138,6 +159,7 @@ namespace JetCombat.Flight
     public class LandingGearController : MonoBehaviour
     {
         [SerializeField] private FlightController flightController;
+        [SerializeField] private JetCombat.Damage.DamageReceiver damageReceiver;
 
         [Header("Gear Folding & Suspension")]
         [SerializeField] private GearFoldSettings gearFront = new GearFoldSettings
@@ -163,6 +185,7 @@ namespace JetCombat.Flight
         };
 
         private bool targetDeployed = true;
+        private float noseDipVisual;
 
         public bool IsFullyExtended =>
             targetDeployed &&
@@ -183,6 +206,10 @@ namespace JetCombat.Flight
             if (flightController == null)
             {
                 flightController = GetComponentInParent<FlightController>();
+            }
+            if (damageReceiver == null)
+            {
+                damageReceiver = GetComponentInParent<JetCombat.Damage.DamageReceiver>();
             }
         }
 
@@ -239,10 +266,24 @@ namespace JetCombat.Flight
             JetData data = flightController != null ? flightController.Data : null;
             float frontDist = data != null ? data.frontWheelSuspension.travel : 0.42f;
             float mainDist = data != null ? data.mainWheelSuspension.travel : 0.42f;
+            bool braking = flightController != null && flightController.AirbrakeActive;
+            bool applyWheelTorque = braking && data != null && flightController.Speed > 1.5f;
+            float brakeTorque = applyWheelTorque ? data.wheelBrakeTorque : 0f;
 
-            gearFront.Update(targetDeployed, dt, transform, frontDist);
-            gearLeft.Update(targetDeployed, dt, transform, mainDist);
-            gearRight.Update(targetDeployed, dt, transform, mainDist);
+            float targetNoseDip = (flightController != null && targetDeployed && gearFront.IsExtended && gearFront.IsWheelGrounded)
+                ? flightController.BrakeDipRatio
+                : 0f;
+            float smoothRate = data != null ? data.noseGearCompressionSmoothRate : 6f;
+            noseDipVisual = Mathf.MoveTowards(noseDipVisual, targetNoseDip, smoothRate * dt);
+            float frontExtraCompress = data != null ? noseDipVisual * data.noseGearBrakeExtraCompress : 0f;
+
+            float condNose = damageReceiver != null ? damageReceiver.GetCondition(JetCombat.Damage.JetPartType.GearNose) : 1f;
+            float condLeft = damageReceiver != null ? damageReceiver.GetCondition(JetCombat.Damage.JetPartType.GearLeft) : 1f;
+            float condRight = damageReceiver != null ? damageReceiver.GetCondition(JetCombat.Damage.JetPartType.GearRight) : 1f;
+
+            gearFront.Update(targetDeployed, dt, transform, frontDist, applyWheelTorque, brakeTorque, frontExtraCompress, condNose);
+            gearLeft.Update(targetDeployed, dt, transform, mainDist, applyWheelTorque, brakeTorque, 0f, condLeft);
+            gearRight.Update(targetDeployed, dt, transform, mainDist, applyWheelTorque, brakeTorque, 0f, condRight);
             FrameSpikeLogger.End(SpikeSystemId.Gear, tGear);
         }
     }

@@ -91,7 +91,13 @@ MonoBehaviour:
     maxSpeed: 95
   gearDragBonus: 0.018
   gearTransitionTime: 0.6
-  brakeForce: 58000
+  brakeForce: 85000
+  wheelBrakeTorque: 1200
+  brakeHoldMaxThrust: 100000
+  maxBrakeNoseDipDeg: 4
+  brakeNoseDipTorque: 95000
+  noseGearBrakeExtraCompress: 0.14
+  noseGearCompressionSmoothRate: 6
   steerAngle: 35
   sidewaysTyreGrip: 12
   frontWheelSuspension:
