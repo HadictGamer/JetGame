@@ -75,6 +75,12 @@ namespace JetCombat.Input
                 vapour.BindGraphicsSettings(graphicsSettingsManager);
             }
 
+            var dmgVisuals = jet.GetComponent<JetCombat.Damage.DamageVisualController>();
+            if (dmgVisuals != null && graphicsSettingsManager != null)
+            {
+                dmgVisuals.BindGraphicsSettings(graphicsSettingsManager);
+            }
+
             if (cockpitAnchor == null)
             {
                 cockpitAnchor = jet.transform.Find("CockpitAnchor") ?? jet.transform;

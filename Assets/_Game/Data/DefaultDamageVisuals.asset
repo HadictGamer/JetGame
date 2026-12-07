@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 34335f7fa1769bf4c86229edea35262d, type: 3}
+  m_Name: DefaultDamageVisuals
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Damage.DamageVisuals
+  lightThreshold: 0.7
+  heavyThreshold: 0.35
+  maxDecals: 40
+  baseDecalSize: 0.25
+  decalMaxSize: 1.1
+  decalFadeStartDist: 60
+  decalCullDist: 140
+  bulletDentMaterial: {fileID: 0}
+  scorchMaterial: {fileID: 0}
+  sparksPrefab: {fileID: 0}
+  smokeTrailPrefab: {fileID: 0}
+  firePrefab: {fileID: 0}
+  fuelLeakPrefab: {fileID: 0}
+  fallbackDetachedPiecePrefab: {fileID: 0}

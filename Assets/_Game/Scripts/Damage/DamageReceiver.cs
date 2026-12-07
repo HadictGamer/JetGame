@@ -16,6 +16,8 @@ namespace JetCombat.Damage
 
         private readonly float[] conditions = new float[(int)JetPartType.Count];
         private readonly float[] pendingPartEnergy = new float[(int)JetPartType.Count];
+        private readonly Vector3[] pendingPartHitPoint = new Vector3[(int)JetPartType.Count];
+        private readonly Vector3[] pendingPartHitNormal = new Vector3[(int)JetPartType.Count];
         private Rigidbody rb;
         private FlightController flightController;
         private string lastCollisionObject = "None";
@@ -26,6 +28,7 @@ namespace JetCombat.Damage
         public bool IsDestroyed => DestructionCause != JetDestructionCause.None;
 
         public event Action<JetPartType, float> OnPartDamaged;
+        public event Action<JetPartType, Vector3, Vector3, float, bool> OnPartHit;
         public event Action<JetDestructionCause> OnJetDestroyed;
         public event Action OnPartsReset;
 
@@ -58,7 +61,40 @@ namespace JetCombat.Damage
             return idx >= 0 && idx < conditions.Length ? conditions[idx] : 0f;
         }
 
+        public JetPartHitbox GetHitbox(JetPartType part)
+        {
+            if (hitboxes == null) return null;
+            for (int i = 0; i < hitboxes.Length; i++)
+            {
+                if (hitboxes[i] != null && hitboxes[i].PartType == part) return hitboxes[i];
+            }
+            return null;
+        }
+
+        public Transform GetPartTransform(JetPartType part)
+        {
+            JetPartHitbox hb = GetHitbox(part);
+            return hb != null ? hb.transform : transform;
+        }
+
+        public Vector3 GetPartWorldCenter(JetPartType part)
+        {
+            JetPartHitbox hb = GetHitbox(part);
+            if (hb != null && hb.PartCollider != null) return hb.PartCollider.bounds.center;
+            if (hb != null) return hb.transform.position;
+            return transform.position;
+        }
+
         public float ApplyDamage(JetPartType part, float energy)
+        {
+            Vector3 center = GetPartWorldCenter(part);
+            Vector3 outward = (center - transform.position);
+            if (outward.sqrMagnitude < 0.0001f) outward = transform.up;
+            else outward.Normalize();
+            return ApplyDamageAtPoint(part, energy, center, outward, false);
+        }
+
+        private float ApplyDamageAtPoint(JetPartType part, float energy, Vector3 worldPoint, Vector3 worldNormal, bool isScorch)
         {
             if (damageData == null || energy <= 0f) return 0f;
 
@@ -78,6 +114,7 @@ namespace JetCombat.Damage
             {
                 conditions[idx] = next;
                 OnPartDamaged?.Invoke(part, next);
+                OnPartHit?.Invoke(part, worldPoint, worldNormal.sqrMagnitude > 0.0001f ? worldNormal.normalized : transform.up, applied, isScorch);
                 EvaluateConsequences();
             }
 
@@ -91,7 +128,9 @@ namespace JetCombat.Damage
         {
             if (damageData == null || energy <= 0f) return;
 
-            ApplyDamage(primaryPart, energy);
+            Vector3 outward = (worldHitPoint - transform.position);
+            Vector3 normal = outward.sqrMagnitude > 0.0001f ? outward.normalized : transform.up;
+            ApplyDamageAtPoint(primaryPart, energy, worldHitPoint, normal, false);
 
             float radius = splashRadius >= 0f ? splashRadius : damageData.GetConfig(primaryPart).splashRadius;
             if (radius <= 0.01f || hitboxes == null) return;
@@ -106,7 +145,9 @@ namespace JetCombat.Damage
                 if (dist <= radius)
                 {
                     float falloff = 1f - (dist / radius);
-                    ApplyDamage(hb.PartType, energy * falloff * 0.65f);
+                    Vector3 splashNormal = (closest - worldHitPoint);
+                    if (splashNormal.sqrMagnitude < 0.0001f) splashNormal = normal;
+                    ApplyDamageAtPoint(hb.PartType, energy * falloff * 0.65f, closest, splashNormal.normalized, false);
                 }
             }
         }
@@ -149,13 +190,25 @@ namespace JetCombat.Damage
             bool wingOnly = count > 0;
             bool hitLeft = false;
             bool hitRight = false;
+            Vector3 wingLeftPoint = Vector3.zero, wingLeftNormal = Vector3.up;
+            Vector3 wingRightPoint = Vector3.zero, wingRightNormal = Vector3.up;
             for (int i = 0; i < count; i++)
             {
                 ContactPoint cp = collision.GetContact(i);
                 JetPartType part = ResolvePartFromCollider(cp.thisCollider, cp.point);
                 if (part == JetPartType.Fuselage) hasFuselageContact = true;
-                if (part == JetPartType.WingLeft) hitLeft = true;
-                else if (part == JetPartType.WingRight) hitRight = true;
+                if (part == JetPartType.WingLeft)
+                {
+                    hitLeft = true;
+                    wingLeftPoint = cp.point;
+                    wingLeftNormal = cp.normal;
+                }
+                else if (part == JetPartType.WingRight)
+                {
+                    hitRight = true;
+                    wingRightPoint = cp.point;
+                    wingRightNormal = cp.normal;
+                }
                 else wingOnly = false;
             }
 
@@ -169,12 +222,12 @@ namespace JetCombat.Damage
                 float scrapeEnergy = baseEnergy * damageData.wingScrapeEnergyScale;
                 if (hitLeft)
                 {
-                    float dmgL = ApplyDamage(JetPartType.WingLeft, scrapeEnergy);
+                    float dmgL = ApplyDamageAtPoint(JetPartType.WingLeft, scrapeEnergy, wingLeftPoint, wingLeftNormal, true);
                     Debug.Log($"[CollisionDamage] part={JetPartType.WingLeft}, speed={relSpeed:0.0}, energy={scrapeEnergy:0.0}, dmg={dmgL:0.00}, cond={GetCondition(JetPartType.WingLeft):0.00}");
                 }
                 if (hitRight)
                 {
-                    float dmgR = ApplyDamage(JetPartType.WingRight, scrapeEnergy);
+                    float dmgR = ApplyDamageAtPoint(JetPartType.WingRight, scrapeEnergy, wingRightPoint, wingRightNormal, true);
                     Debug.Log($"[CollisionDamage] part={JetPartType.WingRight}, speed={relSpeed:0.0}, energy={scrapeEnergy:0.0}, dmg={dmgR:0.00}, cond={GetCondition(JetPartType.WingRight):0.00}");
                 }
                 return;
@@ -221,6 +274,8 @@ namespace JetCombat.Damage
                 if (contactEnergy > pendingPartEnergy[(int)part])
                 {
                     pendingPartEnergy[(int)part] = contactEnergy;
+                    pendingPartHitPoint[(int)part] = cp.point;
+                    pendingPartHitNormal[(int)part] = cp.normal;
                 }
             }
 
@@ -236,7 +291,7 @@ namespace JetCombat.Damage
                 if (e <= 0f) continue;
 
                 JetPartType part = (JetPartType)i;
-                float dmg = ApplyDamage(part, e);
+                float dmg = ApplyDamageAtPoint(part, e, pendingPartHitPoint[i], pendingPartHitNormal[i], true);
                 Debug.Log($"[CollisionDamage] part={part}, speed={relSpeed:0.0}, energy={e:0.0}, dmg={dmg:0.00}, cond={GetCondition(part):0.00}");
             }
         }

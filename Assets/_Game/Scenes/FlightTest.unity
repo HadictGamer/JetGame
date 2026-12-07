@@ -1129,14 +1129,20 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 8386150015491439827, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 964157449}
+    - targetCorrespondingSourceObject: {fileID: 8386150015491439827, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 964157448}
   m_SourcePrefab: {fileID: 100100000, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
 --- !u!114 &52376260 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 2589308109674334100, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
   m_PrefabInstance: {fileID: 52376259}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 964157437}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 85aee3b4949cb184daf84d70b09bacc3, type: 3}
@@ -3852,6 +3858,11 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &339666776 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 595463851369861934, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+  m_PrefabInstance: {fileID: 52376259}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &352181273
 GameObject:
   m_ObjectHideFlags: 0
@@ -4154,6 +4165,11 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 360472387}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &378619045 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8692533996654335121, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+  m_PrefabInstance: {fileID: 52376259}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &381953922
 GameObject:
   m_ObjectHideFlags: 0
@@ -5404,6 +5420,11 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 469346693}
   m_CullTransparentMesh: 1
+--- !u!1 &471286011 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 6263475550419945471, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+  m_PrefabInstance: {fileID: 52376259}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &491702379
 GameObject:
   m_ObjectHideFlags: 0
@@ -5984,6 +6005,11 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 530096401}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &539684264 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1338944282987585855, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+  m_PrefabInstance: {fileID: 52376259}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &545727902
 GameObject:
   m_ObjectHideFlags: 0
@@ -10410,6 +10436,91 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 956261183}
   m_CullTransparentMesh: 1
+--- !u!1 &964157437 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8386150015491439827, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+  m_PrefabInstance: {fileID: 52376259}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &964157439 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5593258553126433625, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+  m_PrefabInstance: {fileID: 52376259}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 964157437}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: db6db6012ecdecb49991bc89dd5c1a5e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Damage.DamageReceiver
+--- !u!54 &964157447 stripped
+Rigidbody:
+  m_CorrespondingSourceObject: {fileID: 2852941216559179950, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+  m_PrefabInstance: {fileID: 52376259}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &964157448
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 964157437}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6412ee34981b72548bd1444c78117175, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Damage.PartDetacher
+  damageReceiver: {fileID: 964157439}
+  damageVisuals: {fileID: 11400000, guid: 9b43a771046a1b04f8649460315abe9e, type: 2}
+  jetRigidbody: {fileID: 964157447}
+  slots:
+  - part: 2
+    intactObjects:
+    - {fileID: 1004676044}
+    - {fileID: 339666776}
+    brokenStubObject: {fileID: 0}
+    detachedPiecePrefab: {fileID: 0}
+    placeholderSize: {x: 3.4, y: 0.22, z: 1.8}
+    stubSize: {x: 0.65, y: 0.24, z: 1.2}
+    detached: 0
+    pooledDetachedPiece: {fileID: 0}
+    pooledRb: {fileID: 0}
+  - part: 3
+    intactObjects:
+    - {fileID: 471286011}
+    - {fileID: 1999577511}
+    brokenStubObject: {fileID: 0}
+    detachedPiecePrefab: {fileID: 0}
+    placeholderSize: {x: 3.4, y: 0.22, z: 1.8}
+    stubSize: {x: 0.65, y: 0.24, z: 1.2}
+    detached: 0
+    pooledDetachedPiece: {fileID: 0}
+    pooledRb: {fileID: 0}
+  - part: 4
+    intactObjects:
+    - {fileID: 1280112761}
+    - {fileID: 378619045}
+    - {fileID: 539684264}
+    brokenStubObject: {fileID: 0}
+    detachedPiecePrefab: {fileID: 0}
+    placeholderSize: {x: 0.25, y: 2.1, z: 1.4}
+    stubSize: {x: 0.35, y: 0.45, z: 1}
+    detached: 0
+    pooledDetachedPiece: {fileID: 0}
+    pooledRb: {fileID: 0}
+--- !u!114 &964157449
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 964157437}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fba76f78d0de3c649994d24aed06e473, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Damage.DamageVisualController
+  damageReceiver: {fileID: 964157439}
+  damageVisuals: {fileID: 11400000, guid: 9b43a771046a1b04f8649460315abe9e, type: 2}
 --- !u!1 &966703647
 GameObject:
   m_ObjectHideFlags: 0
@@ -10792,6 +10903,11 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 995728785}
   m_CullTransparentMesh: 1
+--- !u!1 &1004676044 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 781597688658351331, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+  m_PrefabInstance: {fileID: 52376259}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1018621618
 GameObject:
   m_ObjectHideFlags: 0
@@ -13833,6 +13949,11 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1259927262}
   m_CullTransparentMesh: 1
+--- !u!1 &1280112761 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 56399856249793957, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+  m_PrefabInstance: {fileID: 52376259}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1280144249
 GameObject:
   m_ObjectHideFlags: 0
@@ -22218,6 +22339,11 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1985400801}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1999577511 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1792441293958850105, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+  m_PrefabInstance: {fileID: 52376259}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &2011006554
 GameObject:
   m_ObjectHideFlags: 0

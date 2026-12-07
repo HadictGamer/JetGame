@@ -18,4 +18,5 @@
 - Flight stability assist stays small; the player has the most control.
 - Airbrake and drag chute values live in JetData; DragChute uses a pre-created child mesh with zero per-frame allocation.
 - Chute models and animations are replaced at the polish stage.
+- Damage art is replaced at polish.
 - Update CONTROLS.md whenever any input changes; keep it a short Key | What it does cheat sheet (max 5 words per action, no notes).

@@ -12217,6 +12217,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Flight.LandingGearController
   flightController: {fileID: 2589308109674334100}
+  damageReceiver: {fileID: 0}
   gearFront:
     gearTransform: {fileID: 1897663187775795746}
     wheelCollider: {fileID: 7866748534796858081}
