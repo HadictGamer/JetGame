@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e48cf1cc4c351e4f92b95ae4ceadf23, type: 3}
+  m_Name: DefaultControlScheme
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Input.ControlSchemeData
+  mouseSensitivity: 1
+  mouseFilterRate: 18
+  aimFilterRate: 14
+  deadZoneRadiusPx: 18
+  errorDeadZoneDeg: 2
+  invertMouseY: 0
+  autoRecenterAim: 0
+  recenterDelay: 0.6
+  recenterSpeed: 0.35
+  maxBankAngle: 60
+  bankFullErrorDeg: 35
+  rollGain: 0.024
+  rollDamper: 0.016
+  rollSlewRate: 3.5
+  maxTurnRateDegPerSec: 45
+  maxGForce: 9
+  pitchGain: 0.045
+  pitchDamper: 0.014
+  yawGain: 0.025
+  yawDamper: 0.01

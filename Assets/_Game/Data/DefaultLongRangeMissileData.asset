@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 52cba654867a4564cb332739fa66a428, type: 3}
+  m_Name: DefaultLongRangeMissileData
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.MissileData
+  seekerConeHalfAngleDeg: 22
+  seekerMaxRange: 7500
+  minLockHeat: 20
+  ejectSpeed: 25
+  rocketAcceleration: 130
+  motorBurnTime: 7
+  maxSpeed: 850
+  maxTurnRateDegPerSec: 26
+  pnNavGain: 3.5
+  maxLifetime: 10
+  ignoreJetDuration: 0.5
+  proximityRadius: 12
+  explosionRadius: 32
+  explosionEnergy: 450
+  flareDecoyBaseChance: 0.65
+  flareDecoyCheckInterval: 0.15
+  lockToneFreqHz: 880
+  lockToneVolume: 0.08

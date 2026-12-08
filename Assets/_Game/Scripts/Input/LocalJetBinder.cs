@@ -22,6 +22,7 @@ namespace JetCombat.Input
         [SerializeField] private DamageDebugController damageDebugController;
         [SerializeField] private DamageDebugHUD damageDebugHUD;
         [SerializeField] private WeaponHUD weaponHUD;
+        [SerializeField] private SeekerHUD seekerHUD;
         [SerializeField] private JetRespawnController respawnController;
         [SerializeField] private GraphicsSettingsManager graphicsSettingsManager;
         [SerializeField] private UnityEngine.Camera mainCamera;
@@ -111,6 +112,7 @@ namespace JetCombat.Input
 
             boundCannon = jet.GetComponent<CannonController>();
             if (weaponHUD != null) weaponHUD.Bind(boundCannon, mainCamera);
+            if (seekerHUD != null) seekerHUD.Bind(jet.GetComponent<MissileSeeker>(), jet.GetComponent<FlareDispenser>(), mainCamera, playerInput);
         }
 
         private void Update()
@@ -140,6 +142,7 @@ namespace JetCombat.Input
             if (damageDebugController != null) damageDebugController.Unbind();
             if (damageDebugHUD != null) damageDebugHUD.Unbind();
             if (weaponHUD != null) weaponHUD.Unbind();
+            if (seekerHUD != null) seekerHUD.Unbind();
             if (respawnController != null) respawnController.Unbind();
         }
 

@@ -114,6 +114,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "DeployFlare",
+                    "type": "Button",
+                    "id": "b6d0d5b0-1111-4000-8000-000000000032",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "Look",
                     "type": "Value",
                     "id": "b6d0d5b0-1111-4000-8000-000000000020",
@@ -576,6 +585,17 @@
                     "processors": "",
                     "groups": "Keyboard",
                     "action": "CycleSecondary",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b6d0d5b0-2222-4000-8000-000000000052",
+                    "path": "<Keyboard>/x",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard",
+                    "action": "DeployFlare",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

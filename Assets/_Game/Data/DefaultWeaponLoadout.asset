@@ -12,28 +12,37 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d1d10ebcb1828394eaff9817e99d56fc, type: 3}
   m_Name: DefaultWeaponLoadout
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.WeaponLoadoutData
+  projectileScaleMultiplier: 2.5
   hardpoints:
   - hardpointName: Hardpoint_01
-    weaponType: 3
-    placeholderPrefab: {fileID: 3052798021652725250, guid: 35db10df68246434186f6ab6bb9cfae8, type: 3}
+    weaponType: 4
+    placeholderPrefab: {fileID: 6087951022503411001, guid: 58de7fa2b977e2d42a7b7d7607d29021, type: 3}
+    missileData: {fileID: 11400000, guid: 3e32e8aa09fc2fb4d99e0d746377d3e1, type: 2}
   - hardpointName: Hardpoint_02
-    weaponType: 3
-    placeholderPrefab: {fileID: 3052798021652725250, guid: 35db10df68246434186f6ab6bb9cfae8, type: 3}
+    weaponType: 4
+    placeholderPrefab: {fileID: 6087951022503411001, guid: 58de7fa2b977e2d42a7b7d7607d29021, type: 3}
+    missileData: {fileID: 11400000, guid: 3e32e8aa09fc2fb4d99e0d746377d3e1, type: 2}
   - hardpointName: Hardpoint_03
-    weaponType: 2
-    placeholderPrefab: {fileID: 120152068453045441, guid: 8761c45ac714a5d4dbf8fc701191036d, type: 3}
+    weaponType: 4
+    placeholderPrefab: {fileID: 6087951022503411001, guid: 58de7fa2b977e2d42a7b7d7607d29021, type: 3}
+    missileData: {fileID: 11400000, guid: 3e32e8aa09fc2fb4d99e0d746377d3e1, type: 2}
   - hardpointName: Hardpoint_04
-    weaponType: 2
-    placeholderPrefab: {fileID: 120152068453045441, guid: 8761c45ac714a5d4dbf8fc701191036d, type: 3}
+    weaponType: 4
+    placeholderPrefab: {fileID: 6087951022503411001, guid: 58de7fa2b977e2d42a7b7d7607d29021, type: 3}
+    missileData: {fileID: 11400000, guid: 3e32e8aa09fc2fb4d99e0d746377d3e1, type: 2}
   - hardpointName: Hardpoint_05
-    weaponType: 1
-    placeholderPrefab: {fileID: 1909512664989537265, guid: 6ab62c9c3fbca704589224cba3cb7836, type: 3}
+    weaponType: 5
+    placeholderPrefab: {fileID: 7363656257074455269, guid: c86842657b2da874c9fb9056ecb52324, type: 3}
+    missileData: {fileID: 11400000, guid: 58df584d13606fa45b50306d99fbff00, type: 2}
   - hardpointName: Hardpoint_06
-    weaponType: 1
-    placeholderPrefab: {fileID: 1909512664989537265, guid: 6ab62c9c3fbca704589224cba3cb7836, type: 3}
+    weaponType: 5
+    placeholderPrefab: {fileID: 7363656257074455269, guid: c86842657b2da874c9fb9056ecb52324, type: 3}
+    missileData: {fileID: 11400000, guid: 58df584d13606fa45b50306d99fbff00, type: 2}
   - hardpointName: Hardpoint_07
-    weaponType: 3
-    placeholderPrefab: {fileID: 3052798021652725250, guid: 35db10df68246434186f6ab6bb9cfae8, type: 3}
+    weaponType: 6
+    placeholderPrefab: {fileID: 738428034655804421, guid: 44ba1b75567745c45a5b3c2db3105917, type: 3}
+    missileData: {fileID: 0}
   - hardpointName: Hardpoint_08
-    weaponType: 3
-    placeholderPrefab: {fileID: 3052798021652725250, guid: 35db10df68246434186f6ab6bb9cfae8, type: 3}
+    weaponType: 6
+    placeholderPrefab: {fileID: 738428034655804421, guid: 44ba1b75567745c45a5b3c2db3105917, type: 3}
+    missileData: {fileID: 0}

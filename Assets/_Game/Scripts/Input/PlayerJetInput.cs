@@ -10,6 +10,7 @@ namespace JetCombat.Input
     /// Reads local player input from the Input System and forwards flight commands to the bound FlightController.
     /// Lives on the local client rig rather than the jet prefab so remote/AI jets never read local input.
     /// </summary>
+    [DefaultExecutionOrder(-20)]
     public class PlayerJetInput : MonoBehaviour
     {
         [SerializeField] private InputActionAsset inputActions;
@@ -37,6 +38,8 @@ namespace JetCombat.Input
         private InputAction fireAction;
         private InputAction missileAction;
         private InputAction cycleSecondaryAction;
+        private InputAction deployFlareAction;
+        private InputAction lookAction;
         private InputAction pointerPositionAction;
         private InputAction toggleMouseAimAction;
 
@@ -49,7 +52,25 @@ namespace JetCombat.Input
         private float smoothedYaw;
         private HardpointController[] hardpoints = Array.Empty<HardpointController>();
         private Rigidbody boundRb;
-        private int selectedSecondaryIndex = -1;
+        private MissileSeeker boundSeeker;
+        private FlareDispenser boundFlares;
+        private HardpointWeaponType selectedSecondaryType = HardpointWeaponType.Empty;
+        private int lastFiredHardpointIndex = -1;
+
+        public HardpointWeaponType SelectedSecondaryType => selectedSecondaryType;
+
+        public int GetRemainingSecondaryCount(HardpointWeaponType type)
+        {
+            int total = 0;
+            for (int i = 0; i < hardpoints.Length; i++)
+            {
+                if (hardpoints[i] != null && hardpoints[i].WeaponType == type)
+                {
+                    total += hardpoints[i].RemainingOrdnance;
+                }
+            }
+            return total;
+        }
 
         public bool MouseAimEnabled => mouseAimEnabled;
         public bool IsFireHeld => !inputBlocked && fireAction != null && fireAction.IsPressed();
@@ -91,6 +112,8 @@ namespace JetCombat.Input
             fireAction = flightMap.FindAction("Fire", true);
             missileAction = flightMap.FindAction("Missile", true);
             cycleSecondaryAction = flightMap.FindAction("CycleSecondary", false);
+            deployFlareAction = flightMap.FindAction("DeployFlare", false);
+            lookAction = flightMap.FindAction("Look", false);
             pointerPositionAction = flightMap.FindAction("PointerPosition", false);
             toggleMouseAimAction = flightMap.FindAction("ToggleMouseAim", false);
         }
@@ -108,6 +131,7 @@ namespace JetCombat.Input
             fireAction.performed += HandleFirePerformed;
             missileAction.performed += HandleMissilePerformed;
             if (cycleSecondaryAction != null) cycleSecondaryAction.performed += HandleCycleSecondaryPerformed;
+            if (deployFlareAction != null) deployFlareAction.performed += HandleDeployFlarePerformed;
             if (toggleMouseAimAction != null)
             {
                 toggleMouseAimAction.performed += HandleToggleMouseAim;
@@ -129,6 +153,7 @@ namespace JetCombat.Input
             fireAction.performed -= HandleFirePerformed;
             missileAction.performed -= HandleMissilePerformed;
             if (cycleSecondaryAction != null) cycleSecondaryAction.performed -= HandleCycleSecondaryPerformed;
+            if (deployFlareAction != null) deployFlareAction.performed -= HandleDeployFlarePerformed;
             if (toggleMouseAimAction != null)
             {
                 toggleMouseAimAction.performed -= HandleToggleMouseAim;
@@ -146,10 +171,13 @@ namespace JetCombat.Input
 
             boundJet = jet;
             boundRb = jet != null ? jet.GetComponent<Rigidbody>() : null;
+            boundSeeker = jet != null ? jet.GetComponent<MissileSeeker>() : null;
+            boundFlares = jet != null ? jet.GetComponent<FlareDispenser>() : null;
             aimCamera = cameraForAim;
             requestedFlaps = jet != null ? jet.CurrentFlapSetting : FlapSetting.Up;
             hardpoints = jet != null ? jet.GetComponentsInChildren<HardpointController>(true) : Array.Empty<HardpointController>();
             SelectFirstAvailableSecondary();
+            UpdateSeekerActiveState();
 
             if (boundJet != null)
             {
@@ -165,22 +193,60 @@ namespace JetCombat.Input
             }
             boundJet = null;
             boundRb = null;
+            if (boundSeeker != null) boundSeeker.SetSeekerActive(false);
+            boundSeeker = null;
+            boundFlares = null;
             aimCamera = null;
             hardpoints = Array.Empty<HardpointController>();
-            selectedSecondaryIndex = -1;
+            selectedSecondaryType = HardpointWeaponType.Empty;
+            lastFiredHardpointIndex = -1;
+        }
+
+        private void UpdateSeekerActiveState()
+        {
+            if (boundSeeker == null) return;
+            HardpointController sample = FindNextHardpointForType(selectedSecondaryType);
+            bool isMissile = sample != null && sample.IsHeatSeekingMissile;
+            if (isMissile && sample.SlotMissileData != null)
+            {
+                boundSeeker.SetMissileData(sample.SlotMissileData);
+            }
+            boundSeeker.SetSeekerActive(isMissile);
         }
 
         private void SelectFirstAvailableSecondary()
         {
-            selectedSecondaryIndex = -1;
+            selectedSecondaryType = HardpointWeaponType.Empty;
+            lastFiredHardpointIndex = -1;
             for (int i = 0; i < hardpoints.Length; i++)
             {
                 if (hardpoints[i] != null && hardpoints[i].CanFireSecondary)
                 {
-                    selectedSecondaryIndex = i;
+                    selectedSecondaryType = hardpoints[i].WeaponType;
                     return;
                 }
             }
+        }
+
+        private HardpointController FindNextHardpointForType(HardpointWeaponType type)
+        {
+            if (type == HardpointWeaponType.Empty || hardpoints.Length == 0) return null;
+
+            bool preferOppositeSide = lastFiredHardpointIndex >= 0;
+            bool lastWasRight = preferOppositeSide && (lastFiredHardpointIndex % 2) == 0;
+
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = 0; i < hardpoints.Length; i++)
+                {
+                    var hp = hardpoints[i];
+                    if (hp == null || hp.WeaponType != type || !hp.CanFireSecondary) continue;
+                    bool isRight = (hp.HardpointIndex % 2) == 0;
+                    if (pass == 0 && preferOppositeSide && isRight == lastWasRight) continue;
+                    return hp;
+                }
+            }
+            return null;
         }
 
         private void HandleFlapRefused(string _)
@@ -213,38 +279,64 @@ namespace JetCombat.Input
         {
             if (mouseAimEnabled == enabled) return;
             mouseAimEnabled = enabled;
+            if (mouseAimEnabled && mouseAimController != null)
+            {
+                mouseAimController.ResetAimMarker();
+            }
             OnMouseAimChanged?.Invoke(mouseAimEnabled);
         }
+
+        private Vector2 pendingMouseDelta;
 
         private void Update()
         {
             if (flightMap == null || boundJet == null || inputBlocked) return;
 
-            float pitch = pitchAction.ReadValue<float>();
-            if (invertPitch) pitch = -pitch;
-            float roll = rollAction.ReadValue<float>();
-            float yaw = yawAction.ReadValue<float>();
-
-            if (mouseAimEnabled && !suppressMouseAim && mouseAimController != null && pointerPositionAction != null && aimCamera != null)
+            if (mouseAimEnabled && !suppressMouseAim && lookAction != null)
             {
-                Vector2 pointerPos = pointerPositionAction.ReadValue<Vector2>();
-                mouseAimController.ComputeSteering(boundJet.transform, pointerPos, aimCamera, out float mPitch, out float mRoll, out float mYaw);
-
-                if (Mathf.Abs(pitch) < 0.05f) pitch = mPitch;
-                if (Mathf.Abs(roll) < 0.05f) roll = mRoll;
-                if (Mathf.Abs(yaw) < 0.05f) yaw = mYaw;
+                pendingMouseDelta += lookAction.ReadValue<Vector2>();
             }
+            else
+            {
+                pendingMouseDelta = Vector2.zero;
+            }
+        }
 
-            float rampRate = stickInputRampTime > 0.001f ? Time.deltaTime / stickInputRampTime : 100f;
-            smoothedPitch = Mathf.MoveTowards(smoothedPitch, pitch, rampRate);
-            smoothedRoll = Mathf.MoveTowards(smoothedRoll, roll, rampRate);
-            smoothedYaw = Mathf.MoveTowards(smoothedYaw, yaw, rampRate);
+        private void FixedUpdate()
+        {
+            if (flightMap == null || boundJet == null || inputBlocked) return;
+
+            float dt = Time.fixedDeltaTime;
+            float keyPitch = pitchAction.ReadValue<float>();
+            if (invertPitch) keyPitch = -keyPitch;
+            float keyRoll = rollAction.ReadValue<float>();
+            float keyYaw = yawAction.ReadValue<float>();
+
+            float rampRate = stickInputRampTime > 0.001f ? dt / stickInputRampTime : 100f;
+            smoothedPitch = Mathf.MoveTowards(smoothedPitch, keyPitch, rampRate);
+            smoothedRoll = Mathf.MoveTowards(smoothedRoll, keyRoll, rampRate);
+            smoothedYaw = Mathf.MoveTowards(smoothedYaw, keyYaw, rampRate);
+
+            float outPitch = smoothedPitch;
+            float outRoll = smoothedRoll;
+            float outYaw = smoothedYaw;
+
+            if (mouseAimEnabled && !suppressMouseAim && mouseAimController != null && aimCamera != null)
+            {
+                Vector2 delta = pendingMouseDelta;
+                pendingMouseDelta = Vector2.zero;
+                mouseAimController.ComputeSteering(boundJet, boundRb, delta, aimCamera, dt, out float mPitch, out float mRoll, out float mYaw);
+
+                if (Mathf.Abs(keyPitch) < 0.05f) outPitch = mPitch;
+                if (Mathf.Abs(keyRoll) < 0.05f) outRoll = mRoll;
+                if (Mathf.Abs(keyYaw) < 0.05f) outYaw = mYaw;
+            }
 
             FlightControlInput controlInput = new FlightControlInput
             {
-                Pitch = smoothedPitch,
-                Roll = smoothedRoll,
-                Yaw = smoothedYaw,
+                Pitch = outPitch,
+                Roll = outRoll,
+                Yaw = outYaw,
                 ThrottleDelta = throttleAction.ReadValue<float>(),
                 Afterburner = afterburnerToggled,
                 TrimDelta = pitchTrimAction != null ? pitchTrimAction.ReadValue<float>() : 0f,
@@ -327,62 +419,72 @@ namespace JetCombat.Input
                 return;
             }
 
-            if (selectedSecondaryIndex < 0 || selectedSecondaryIndex >= hardpoints.Length || !hardpoints[selectedSecondaryIndex].CanFireSecondary)
+            HardpointController hp = FindNextHardpointForType(selectedSecondaryType);
+            if (hp == null)
             {
                 SelectFirstAvailableSecondary();
+                hp = FindNextHardpointForType(selectedSecondaryType);
             }
 
-            if (selectedSecondaryIndex < 0 || !hardpoints[selectedSecondaryIndex].CanFireSecondary)
+            if (hp == null)
             {
+                UpdateSeekerActiveState();
                 Debug.Log("Secondary: none");
                 OnMissilePressed?.Invoke();
                 return;
             }
 
-            HardpointController hp = hardpoints[selectedSecondaryIndex];
             Vector3 jetVel = boundRb != null ? boundRb.linearVelocity : Vector3.zero;
-            if (hp.TryFireOrdnance(jetVel, boundJet.transform.forward))
+            HeatSource locked = (hp.IsHeatSeekingMissile && boundSeeker != null && boundSeeker.HasLock)
+                ? boundSeeker.LockedTarget
+                : null;
+            if (hp.TryFireOrdnance(jetVel, locked))
             {
-                Debug.Log($"Secondary: fired {hp.WeaponType} from {hp.name} (rem={hp.RemainingOrdnance})");
-                AdvanceToNextSecondary(hp);
+                lastFiredHardpointIndex = hp.HardpointIndex;
+                Debug.Log($"Secondary: fired {hp.WeaponType} from {hp.name} (locked={(locked != null ? locked.name : "unguided")})");
+                if (FindNextHardpointForType(selectedSecondaryType) == null)
+                {
+                    SelectFirstAvailableSecondary();
+                }
+                UpdateSeekerActiveState();
             }
             OnMissilePressed?.Invoke();
         }
 
-        private void AdvanceToNextSecondary(HardpointController lastFired)
+        private void HandleDeployFlarePerformed(InputAction.CallbackContext ctx)
         {
-            bool lastWasRight = (lastFired.HardpointIndex % 2) == 0; // 01,03,05,07 (indices 0,2,4,6) are right
-            // Prefer opposite side first to alternate left/right, then any available secondary
-            for (int pass = 0; pass < 2; pass++)
-            {
-                for (int step = 1; step <= hardpoints.Length; step++)
-                {
-                    int idx = (selectedSecondaryIndex + step) % hardpoints.Length;
-                    var cand = hardpoints[idx];
-                    if (cand == null || !cand.CanFireSecondary) continue;
-                    bool candIsRight = (cand.HardpointIndex % 2) == 0;
-                    if (pass == 0 && candIsRight == lastWasRight) continue;
-                    selectedSecondaryIndex = idx;
-                    return;
-                }
-            }
-            selectedSecondaryIndex = -1;
+            if (inputBlocked || boundFlares == null) return;
+            boundFlares.TryDeployFlare();
         }
+
+        private static readonly HardpointWeaponType[] SecondaryTypeCycleOrder =
+        {
+            HardpointWeaponType.MissileShortRange,
+            HardpointWeaponType.MissileLongRange,
+            HardpointWeaponType.Bomb,
+            HardpointWeaponType.RocketPod,
+            HardpointWeaponType.MissilePlaceholder
+        };
 
         private void HandleCycleSecondaryPerformed(InputAction.CallbackContext ctx)
         {
             if (hardpoints.Length == 0) return;
 
-            for (int step = 1; step <= hardpoints.Length; step++)
+            int curIdx = Array.IndexOf(SecondaryTypeCycleOrder, selectedSecondaryType);
+            for (int step = 1; step <= SecondaryTypeCycleOrder.Length; step++)
             {
-                int idx = (Mathf.Max(0, selectedSecondaryIndex) + step) % hardpoints.Length;
-                if (hardpoints[idx] != null && hardpoints[idx].CanFireSecondary)
+                var candType = SecondaryTypeCycleOrder[(Mathf.Max(-1, curIdx) + step) % SecondaryTypeCycleOrder.Length];
+                if (GetRemainingSecondaryCount(candType) > 0)
                 {
-                    selectedSecondaryIndex = idx;
-                    Debug.Log($"Secondary selected: {hardpoints[idx].WeaponType} ({hardpoints[idx].name})");
+                    selectedSecondaryType = candType;
+                    lastFiredHardpointIndex = -1;
+                    UpdateSeekerActiveState();
+                    Debug.Log($"Secondary selected: {candType} (rem={GetRemainingSecondaryCount(candType)})");
                     return;
                 }
             }
+            selectedSecondaryType = HardpointWeaponType.Empty;
+            UpdateSeekerActiveState();
             Debug.Log("Secondary: none");
         }
 

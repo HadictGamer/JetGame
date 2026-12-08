@@ -21,4 +21,5 @@
 - Damage art is replaced at polish.
 - External camera merges follow and RMB orbit with scroll-wheel FOV/distance zoom; LMB fires primary gun, Space fires secondary weapon.
 - Hardpoints 01-08 (odd right, even left) and Muzzle cannon load from ScriptableObjects with pooled projectiles.
+- IR seeker, PN-guided missiles, flares (X key), and target drones read from MissileData and FlareData ScriptableObjects with pooled projectiles.
 - Update CONTROLS.md whenever any input changes; keep it a short Key | What it does cheat sheet (max 5 words per action, no notes).

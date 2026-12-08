@@ -11,7 +11,7 @@
 | `[` / `]` | Pitch trim down and up |
 | `M` | Toggle mouse-aim mode |
 | `WASD` scheme | Direct keyboard flight control |
-| `Mouse-aim` scheme | Steer nose toward cursor |
+| `Mouse-aim` scheme | Steer nose toward aim marker |
 
 ## Flaps and Gear
 | Key | What it does |
@@ -39,6 +39,7 @@
 | `Left Mouse` | Fire primary gun |
 | `Space` | Fire secondary weapon |
 | `F` | Cycle secondary weapon |
+| `X` | Deploy countermeasure flare |
 
 ## Menus
 | Key | What it does |
@@ -46,6 +47,7 @@
 | `F1` | Toggle frame time overlay |
 | `F2` | Toggle camera smoothing |
 | `F3` | Cycle graphics quality |
+| `F8` | Toggle mouse-aim debug |
 | `F10` | Toggle spike logger |
 | `K` | Damage jet part |
 | `R` | Respawn and reset jet |
