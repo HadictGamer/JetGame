@@ -10,23 +10,42 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 52cba654867a4564cb332739fa66a428, type: 3}
-  m_Name: DefaultLongRangeMissileData
+  m_Name: DefaultRadarMissileData
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.MissileData
-  seekerConeHalfAngleDeg: 22
-  seekerMaxRange: 7500
+  guidanceMode: 1
+  seekerConeHalfAngleDeg: 40
+  autoLockConeHalfAngleDeg: 12
+  maxTrackAngleDeg: 48
+  seekerMaxRange: 12000
   minLockHeat: 20
+  aimHoverAngleDeg: 4.5
+  autoMinLockTime: 1.8
+  autoMaxLockTime: 3.8
+  manualMinLockTime: 0.8
+  manualMaxLockTime: 1.8
+  lockDrainRate: 0.55
+  lockBreakGraceTime: 0.65
+  midCourseDuration: 1.5
+  lockColorStart: {r: 1, g: 1, b: 1, a: 1}
+  lockColorMid1: {r: 0.65, g: 1, b: 0.65, a: 1}
+  lockColorMid2: {r: 0.28, g: 0.95, b: 0.28, a: 1}
+  lockColorFinal: {r: 0.1, g: 0.9, b: 0.15, a: 1}
   ejectSpeed: 25
   rocketAcceleration: 130
-  motorBurnTime: 7
-  maxSpeed: 850
+  motorBurnTime: 6.5
+  maxSpeed: 760
   maxTurnRateDegPerSec: 26
   pnNavGain: 3.5
-  maxLifetime: 10
+  maxLifetime: 18
   ignoreJetDuration: 0.5
   proximityRadius: 12
   explosionRadius: 32
   explosionEnergy: 450
   flareDecoyBaseChance: 0.65
   flareDecoyCheckInterval: 0.15
+  chaffDecoyBaseChance: 0.65
+  chaffDecoyCheckInterval: 0.15
+  beamingAngleDeg: 90
+  beamingToleranceDeg: 22
   lockToneFreqHz: 880
   lockToneVolume: 0.08

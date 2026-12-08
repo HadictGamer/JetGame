@@ -28,7 +28,14 @@ MonoBehaviour:
   vapourMinAoA: 14
   vapourFullAoA: 28
   vapourMinSpeed: 40
-  vapourLifetime: 1
-  maxWingtipAlpha: 0.55
-  maxUpperWingEmission: 55
-  maxWingRootEmission: 45
+  vapourLifetime: 0.28
+  maxWingtipAlpha: 0
+  maxUpperWingEmission: 35
+  maxWingRootEmission: 25
+  contrailMinAltitude: 5000
+  contrailFullAltitude: 6500
+  contrailLifetime: 12
+  contrailMinWidth: 0.65
+  contrailMaxWidth: 1.65
+  contrailBaseAlpha: 0.3
+  contrailThrottleAlpha: 0.65

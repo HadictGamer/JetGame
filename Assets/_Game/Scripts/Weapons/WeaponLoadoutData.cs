@@ -9,9 +9,23 @@ namespace JetCombat.Weapons
         Gun = 1,
         RocketPod = 2,
         MissilePlaceholder = 3,
-        MissileShortRange = 4,
-        MissileLongRange = 5,
+        HeatSeekingMissile = 4,
+        RadarMissile = 5,
         Bomb = 6
+    }
+
+    public enum SecondaryWeaponCategory
+    {
+        None = 0,
+        Missile = 1,
+        Rocket = 2,
+        Bomb = 3
+    }
+
+    public enum MissileSeekerMode
+    {
+        Heat = 0,
+        Radar = 1
     }
 
     [Serializable]
@@ -21,6 +35,7 @@ namespace JetCombat.Weapons
         public HardpointWeaponType weaponType;
         public GameObject placeholderPrefab;
         public MissileData missileData;
+        public RocketData rocketData;
     }
 
     /// <summary>
@@ -36,12 +51,12 @@ namespace JetCombat.Weapons
         [Header("Hardpoints (01-08, Odd=Right, Even=Left)")]
         public HardpointSlotConfig[] hardpoints = new HardpointSlotConfig[]
         {
-            new HardpointSlotConfig { hardpointName = "Hardpoint_01", weaponType = HardpointWeaponType.MissileShortRange },
-            new HardpointSlotConfig { hardpointName = "Hardpoint_02", weaponType = HardpointWeaponType.MissileShortRange },
-            new HardpointSlotConfig { hardpointName = "Hardpoint_03", weaponType = HardpointWeaponType.MissileShortRange },
-            new HardpointSlotConfig { hardpointName = "Hardpoint_04", weaponType = HardpointWeaponType.MissileShortRange },
-            new HardpointSlotConfig { hardpointName = "Hardpoint_05", weaponType = HardpointWeaponType.MissileLongRange },
-            new HardpointSlotConfig { hardpointName = "Hardpoint_06", weaponType = HardpointWeaponType.MissileLongRange },
+            new HardpointSlotConfig { hardpointName = "Hardpoint_01", weaponType = HardpointWeaponType.HeatSeekingMissile },
+            new HardpointSlotConfig { hardpointName = "Hardpoint_02", weaponType = HardpointWeaponType.HeatSeekingMissile },
+            new HardpointSlotConfig { hardpointName = "Hardpoint_03", weaponType = HardpointWeaponType.HeatSeekingMissile },
+            new HardpointSlotConfig { hardpointName = "Hardpoint_04", weaponType = HardpointWeaponType.HeatSeekingMissile },
+            new HardpointSlotConfig { hardpointName = "Hardpoint_05", weaponType = HardpointWeaponType.RadarMissile },
+            new HardpointSlotConfig { hardpointName = "Hardpoint_06", weaponType = HardpointWeaponType.RadarMissile },
             new HardpointSlotConfig { hardpointName = "Hardpoint_07", weaponType = HardpointWeaponType.Bomb },
             new HardpointSlotConfig { hardpointName = "Hardpoint_08", weaponType = HardpointWeaponType.Bomb }
         };

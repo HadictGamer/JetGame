@@ -1,4 +1,5 @@
 using System;
+using JetCombat.Camera;
 using JetCombat.Flight;
 using JetCombat.Weapons;
 using UnityEngine;
@@ -19,6 +20,8 @@ namespace JetCombat.Input
         [SerializeField] private bool mouseAimEnabled;
         [Tooltip("Time in seconds to ramp stick inputs (pitch, roll, yaw) from 0 to 1 so torque never steps.")]
         [SerializeField, Min(0f)] private float stickInputRampTime = 0.1f;
+        [SerializeField, Range(0.05f, 0.5f)] private float manualLockControlScale = 0.25f;
+        [SerializeField, Min(0.2f)] private float manualPointerSensitivity = 1.0f;
 
         private FlightController boundJet;
         private UnityEngine.Camera aimCamera;
@@ -38,7 +41,12 @@ namespace JetCombat.Input
         private InputAction fireAction;
         private InputAction missileAction;
         private InputAction cycleSecondaryAction;
+        private InputAction toggleSeekerModeAction;
+        private InputAction toggleLockSystemAction;
+        private InputAction toggleManualLockAction;
+        private InputAction orbitCameraAction;
         private InputAction deployFlareAction;
+        private InputAction deployChaffAction;
         private InputAction lookAction;
         private InputAction pointerPositionAction;
         private InputAction toggleMouseAimAction;
@@ -53,11 +61,51 @@ namespace JetCombat.Input
         private HardpointController[] hardpoints = Array.Empty<HardpointController>();
         private Rigidbody boundRb;
         private MissileSeeker boundSeeker;
+        private RadarSeeker boundRadarSeeker;
         private FlareDispenser boundFlares;
-        private HardpointWeaponType selectedSecondaryType = HardpointWeaponType.Empty;
+        private ChaffDispenser boundChaff;
+        private SecondaryWeaponCategory selectedCategory = SecondaryWeaponCategory.None;
+        private MissileSeekerMode selectedSeekerMode = MissileSeekerMode.Heat;
+        private bool lockSystemEnabled = true;
+        private bool manualLockModeActive;
+        private Vector2 manualPointerScreenPos;
+        private TargetingCameraController targetingCamera;
         private int lastFiredHardpointIndex = -1;
+        private bool rmbHeld;
+        private float rmbDownTime;
+        private float rmbAccumMovePx;
 
-        public HardpointWeaponType SelectedSecondaryType => selectedSecondaryType;
+        public SecondaryWeaponCategory SelectedCategory => selectedCategory;
+        public MissileSeekerMode SelectedSeekerMode => selectedSeekerMode;
+        public bool LockSystemEnabled => lockSystemEnabled;
+        public bool ManualLockModeActive => manualLockModeActive;
+        public LockAcquisitionMode LockMode => manualLockModeActive ? LockAcquisitionMode.Manual : LockAcquisitionMode.Auto;
+        public Vector2 ManualPointerScreenPosition => manualPointerScreenPos;
+        public FlightController BoundJet => boundJet;
+        public Rigidbody BoundRigidbody => boundRb;
+
+        public HardpointWeaponType SelectedSecondaryType => selectedCategory switch
+        {
+            SecondaryWeaponCategory.Missile => selectedSeekerMode == MissileSeekerMode.Radar
+                ? HardpointWeaponType.RadarMissile
+                : HardpointWeaponType.HeatSeekingMissile,
+            SecondaryWeaponCategory.Rocket => HardpointWeaponType.RocketPod,
+            SecondaryWeaponCategory.Bomb => HardpointWeaponType.Bomb,
+            _ => HardpointWeaponType.Empty
+        };
+
+        public int GetRemainingCategoryCount(SecondaryWeaponCategory category)
+        {
+            return category switch
+            {
+                SecondaryWeaponCategory.Missile =>
+                    GetRemainingSecondaryCount(HardpointWeaponType.HeatSeekingMissile) +
+                    GetRemainingSecondaryCount(HardpointWeaponType.RadarMissile),
+                SecondaryWeaponCategory.Rocket => GetRemainingSecondaryCount(HardpointWeaponType.RocketPod),
+                SecondaryWeaponCategory.Bomb => GetRemainingSecondaryCount(HardpointWeaponType.Bomb),
+                _ => 0
+            };
+        }
 
         public int GetRemainingSecondaryCount(HardpointWeaponType type)
         {
@@ -112,7 +160,12 @@ namespace JetCombat.Input
             fireAction = flightMap.FindAction("Fire", true);
             missileAction = flightMap.FindAction("Missile", true);
             cycleSecondaryAction = flightMap.FindAction("CycleSecondary", false);
+            toggleSeekerModeAction = flightMap.FindAction("ToggleSeekerMode", false);
+            toggleLockSystemAction = flightMap.FindAction("ToggleLockSystem", false);
+            toggleManualLockAction = flightMap.FindAction("ToggleManualLockCamera", false);
+            orbitCameraAction = flightMap.FindAction("OrbitCamera", false);
             deployFlareAction = flightMap.FindAction("DeployFlare", false);
+            deployChaffAction = flightMap.FindAction("DeployChaff", false);
             lookAction = flightMap.FindAction("Look", false);
             pointerPositionAction = flightMap.FindAction("PointerPosition", false);
             toggleMouseAimAction = flightMap.FindAction("ToggleMouseAim", false);
@@ -131,7 +184,11 @@ namespace JetCombat.Input
             fireAction.performed += HandleFirePerformed;
             missileAction.performed += HandleMissilePerformed;
             if (cycleSecondaryAction != null) cycleSecondaryAction.performed += HandleCycleSecondaryPerformed;
+            if (toggleSeekerModeAction != null) toggleSeekerModeAction.performed += HandleToggleSeekerModePerformed;
+            if (toggleLockSystemAction != null) toggleLockSystemAction.performed += HandleToggleLockSystemPerformed;
+            if (toggleManualLockAction != null) toggleManualLockAction.performed += HandleToggleManualLockPerformed;
             if (deployFlareAction != null) deployFlareAction.performed += HandleDeployFlarePerformed;
+            if (deployChaffAction != null) deployChaffAction.performed += HandleDeployChaffPerformed;
             if (toggleMouseAimAction != null)
             {
                 toggleMouseAimAction.performed += HandleToggleMouseAim;
@@ -153,7 +210,11 @@ namespace JetCombat.Input
             fireAction.performed -= HandleFirePerformed;
             missileAction.performed -= HandleMissilePerformed;
             if (cycleSecondaryAction != null) cycleSecondaryAction.performed -= HandleCycleSecondaryPerformed;
+            if (toggleSeekerModeAction != null) toggleSeekerModeAction.performed -= HandleToggleSeekerModePerformed;
+            if (toggleLockSystemAction != null) toggleLockSystemAction.performed -= HandleToggleLockSystemPerformed;
+            if (toggleManualLockAction != null) toggleManualLockAction.performed -= HandleToggleManualLockPerformed;
             if (deployFlareAction != null) deployFlareAction.performed -= HandleDeployFlarePerformed;
+            if (deployChaffAction != null) deployChaffAction.performed -= HandleDeployChaffPerformed;
             if (toggleMouseAimAction != null)
             {
                 toggleMouseAimAction.performed -= HandleToggleMouseAim;
@@ -172,7 +233,9 @@ namespace JetCombat.Input
             boundJet = jet;
             boundRb = jet != null ? jet.GetComponent<Rigidbody>() : null;
             boundSeeker = jet != null ? jet.GetComponent<MissileSeeker>() : null;
+            boundRadarSeeker = jet != null ? jet.GetComponent<RadarSeeker>() : null;
             boundFlares = jet != null ? jet.GetComponent<FlareDispenser>() : null;
+            boundChaff = jet != null ? jet.GetComponent<ChaffDispenser>() : null;
             aimCamera = cameraForAim;
             requestedFlaps = jet != null ? jet.CurrentFlapSetting : FlapSetting.Up;
             hardpoints = jet != null ? jet.GetComponentsInChildren<HardpointController>(true) : Array.Empty<HardpointController>();
@@ -194,37 +257,92 @@ namespace JetCombat.Input
             boundJet = null;
             boundRb = null;
             if (boundSeeker != null) boundSeeker.SetSeekerActive(false);
+            if (boundRadarSeeker != null) boundRadarSeeker.SetRadarActive(false);
             boundSeeker = null;
+            boundRadarSeeker = null;
             boundFlares = null;
+            boundChaff = null;
             aimCamera = null;
             hardpoints = Array.Empty<HardpointController>();
-            selectedSecondaryType = HardpointWeaponType.Empty;
+            selectedCategory = SecondaryWeaponCategory.None;
+            selectedSeekerMode = MissileSeekerMode.Heat;
+            SetManualLockMode(false);
             lastFiredHardpointIndex = -1;
+        }
+
+        public void BindTargetingCamera(TargetingCameraController camCtrl)
+        {
+            targetingCamera = camCtrl;
+            if (targetingCamera != null) targetingCamera.SetTargetingActive(manualLockModeActive);
+        }
+
+        public void SetManualLockMode(bool active)
+        {
+            if (manualLockModeActive == active) return;
+            manualLockModeActive = active;
+            if (manualLockModeActive)
+            {
+                lockSystemEnabled = true;
+                manualPointerScreenPos = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            }
+            SetSuppressMouseAim(manualLockModeActive);
+            if (targetingCamera != null) targetingCamera.SetTargetingActive(manualLockModeActive);
+            UpdateSeekerActiveState();
         }
 
         private void UpdateSeekerActiveState()
         {
-            if (boundSeeker == null) return;
-            HardpointController sample = FindNextHardpointForType(selectedSecondaryType);
-            bool isMissile = sample != null && sample.IsHeatSeekingMissile;
-            if (isMissile && sample.SlotMissileData != null)
+            HardpointController sample = FindNextHardpointForType(SelectedSecondaryType);
+            bool isMissileCategory = selectedCategory == SecondaryWeaponCategory.Missile && lockSystemEnabled;
+            bool isHeat = isMissileCategory && selectedSeekerMode == MissileSeekerMode.Heat && sample != null && sample.IsHeatSeekingMissile;
+            bool isRadar = isMissileCategory && selectedSeekerMode == MissileSeekerMode.Radar && sample != null && sample.IsRadarGuidedMissile;
+
+            if (boundSeeker != null)
             {
-                boundSeeker.SetMissileData(sample.SlotMissileData);
+                if (isHeat && sample.SlotMissileData != null)
+                {
+                    boundSeeker.SetMissileData(sample.SlotMissileData);
+                }
+                boundSeeker.SetLockMode(LockMode);
+                boundSeeker.SetSeekerActive(isHeat);
             }
-            boundSeeker.SetSeekerActive(isMissile);
+
+            if (boundRadarSeeker != null)
+            {
+                if (isRadar && sample.SlotMissileData != null)
+                {
+                    boundRadarSeeker.SetMissileData(sample.SlotMissileData);
+                }
+                boundRadarSeeker.SetLockMode(LockMode);
+                boundRadarSeeker.SetRadarActive(isRadar);
+            }
         }
 
         private void SelectFirstAvailableSecondary()
         {
-            selectedSecondaryType = HardpointWeaponType.Empty;
+            selectedCategory = SecondaryWeaponCategory.None;
             lastFiredHardpointIndex = -1;
-            for (int i = 0; i < hardpoints.Length; i++)
+
+            if (GetRemainingSecondaryCount(HardpointWeaponType.HeatSeekingMissile) > 0)
             {
-                if (hardpoints[i] != null && hardpoints[i].CanFireSecondary)
-                {
-                    selectedSecondaryType = hardpoints[i].WeaponType;
-                    return;
-                }
+                selectedCategory = SecondaryWeaponCategory.Missile;
+                selectedSeekerMode = MissileSeekerMode.Heat;
+                return;
+            }
+            if (GetRemainingSecondaryCount(HardpointWeaponType.RadarMissile) > 0)
+            {
+                selectedCategory = SecondaryWeaponCategory.Missile;
+                selectedSeekerMode = MissileSeekerMode.Radar;
+                return;
+            }
+            if (GetRemainingSecondaryCount(HardpointWeaponType.RocketPod) > 0)
+            {
+                selectedCategory = SecondaryWeaponCategory.Rocket;
+                return;
+            }
+            if (GetRemainingSecondaryCount(HardpointWeaponType.Bomb) > 0)
+            {
+                selectedCategory = SecondaryWeaponCategory.Bomb;
             }
         }
 
@@ -292,13 +410,65 @@ namespace JetCombat.Input
         {
             if (flightMap == null || boundJet == null || inputBlocked) return;
 
-            if (mouseAimEnabled && !suppressMouseAim && lookAction != null)
+            if (manualLockModeActive)
+            {
+                pendingMouseDelta = Vector2.zero;
+                if (lookAction != null)
+                {
+                    manualPointerScreenPos += lookAction.ReadValue<Vector2>() * manualPointerSensitivity;
+                    manualPointerScreenPos.x = Mathf.Clamp(manualPointerScreenPos.x, 16f, Mathf.Max(16f, Screen.width - 16f));
+                    manualPointerScreenPos.y = Mathf.Clamp(manualPointerScreenPos.y, 16f, Mathf.Max(16f, Screen.height - 16f));
+                }
+            }
+            else if (mouseAimEnabled && !suppressMouseAim && lookAction != null)
             {
                 pendingMouseDelta += lookAction.ReadValue<Vector2>();
             }
             else
             {
                 pendingMouseDelta = Vector2.zero;
+            }
+
+            if (aimCamera != null && lockSystemEnabled)
+            {
+                Vector2 aimPt = manualLockModeActive
+                    ? manualPointerScreenPos
+                    : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+                Ray aimRay = aimCamera.ScreenPointToRay(aimPt);
+                if (boundSeeker != null)
+                {
+                    boundSeeker.SetAimCamera(aimCamera);
+                    boundSeeker.SetAimRay(aimRay.origin, aimRay.direction);
+                }
+                if (boundRadarSeeker != null)
+                {
+                    boundRadarSeeker.SetAimCamera(aimCamera);
+                    boundRadarSeeker.SetAimRay(aimRay.origin, aimRay.direction);
+                }
+            }
+
+            if (orbitCameraAction != null)
+            {
+                if (orbitCameraAction.WasPressedThisFrame())
+                {
+                    rmbHeld = true;
+                    rmbDownTime = Time.unscaledTime;
+                    rmbAccumMovePx = 0f;
+                }
+                else if (rmbHeld && lookAction != null)
+                {
+                    rmbAccumMovePx += lookAction.ReadValue<Vector2>().magnitude;
+                }
+
+                if (rmbHeld && orbitCameraAction.WasReleasedThisFrame())
+                {
+                    rmbHeld = false;
+                    if (Time.unscaledTime - rmbDownTime <= 0.22f && rmbAccumMovePx <= 10f)
+                    {
+                        if (boundSeeker != null) boundSeeker.ReleaseLock();
+                        if (boundRadarSeeker != null) boundRadarSeeker.ReleaseLock();
+                    }
+                }
             }
         }
 
@@ -321,7 +491,13 @@ namespace JetCombat.Input
             float outRoll = smoothedRoll;
             float outYaw = smoothedYaw;
 
-            if (mouseAimEnabled && !suppressMouseAim && mouseAimController != null && aimCamera != null)
+            if (manualLockModeActive)
+            {
+                outPitch *= manualLockControlScale;
+                outRoll *= manualLockControlScale;
+                outYaw *= manualLockControlScale;
+            }
+            else if (mouseAimEnabled && !suppressMouseAim && mouseAimController != null && aimCamera != null)
             {
                 Vector2 delta = pendingMouseDelta;
                 pendingMouseDelta = Vector2.zero;
@@ -419,11 +595,29 @@ namespace JetCombat.Input
                 return;
             }
 
-            HardpointController hp = FindNextHardpointForType(selectedSecondaryType);
+            HardpointController hp = FindNextHardpointForType(SelectedSecondaryType);
             if (hp == null)
             {
-                SelectFirstAvailableSecondary();
-                hp = FindNextHardpointForType(selectedSecondaryType);
+                if (selectedCategory == SecondaryWeaponCategory.Missile)
+                {
+                    var altMode = selectedSeekerMode == MissileSeekerMode.Heat
+                        ? MissileSeekerMode.Radar
+                        : MissileSeekerMode.Heat;
+                    var altType = altMode == MissileSeekerMode.Radar
+                        ? HardpointWeaponType.RadarMissile
+                        : HardpointWeaponType.HeatSeekingMissile;
+                    if (GetRemainingSecondaryCount(altType) > 0)
+                    {
+                        selectedSeekerMode = altMode;
+                        UpdateSeekerActiveState();
+                        hp = FindNextHardpointForType(SelectedSecondaryType);
+                    }
+                }
+                if (hp == null)
+                {
+                    SelectFirstAvailableSecondary();
+                    hp = FindNextHardpointForType(SelectedSecondaryType);
+                }
             }
 
             if (hp == null)
@@ -435,16 +629,37 @@ namespace JetCombat.Input
             }
 
             Vector3 jetVel = boundRb != null ? boundRb.linearVelocity : Vector3.zero;
-            HeatSource locked = (hp.IsHeatSeekingMissile && boundSeeker != null && boundSeeker.HasLock)
+            HeatSource lockedIr = (hp.IsHeatSeekingMissile && boundSeeker != null && boundSeeker.HasLock)
                 ? boundSeeker.LockedTarget
                 : null;
-            if (hp.TryFireOrdnance(jetVel, locked))
+            RadarTarget lockedRadar = (hp.IsRadarGuidedMissile && boundRadarSeeker != null && boundRadarSeeker.HasLock)
+                ? boundRadarSeeker.LockedTarget
+                : null;
+            if (hp.TryFireOrdnance(jetVel, lockedIr, lockedRadar, hp.IsRadarGuidedMissile ? boundRadarSeeker : null))
             {
                 lastFiredHardpointIndex = hp.HardpointIndex;
-                Debug.Log($"Secondary: fired {hp.WeaponType} from {hp.name} (locked={(locked != null ? locked.name : "unguided")})");
-                if (FindNextHardpointForType(selectedSecondaryType) == null)
+                if (FindNextHardpointForType(SelectedSecondaryType) == null)
                 {
-                    SelectFirstAvailableSecondary();
+                    if (selectedCategory == SecondaryWeaponCategory.Missile)
+                    {
+                        var altType = selectedSeekerMode == MissileSeekerMode.Heat
+                            ? HardpointWeaponType.RadarMissile
+                            : HardpointWeaponType.HeatSeekingMissile;
+                        if (GetRemainingSecondaryCount(altType) > 0)
+                        {
+                            selectedSeekerMode = selectedSeekerMode == MissileSeekerMode.Heat
+                                ? MissileSeekerMode.Radar
+                                : MissileSeekerMode.Heat;
+                        }
+                        else
+                        {
+                            SelectFirstAvailableSecondary();
+                        }
+                    }
+                    else
+                    {
+                        SelectFirstAvailableSecondary();
+                    }
                 }
                 UpdateSeekerActiveState();
             }
@@ -457,35 +672,75 @@ namespace JetCombat.Input
             boundFlares.TryDeployFlare();
         }
 
-        private static readonly HardpointWeaponType[] SecondaryTypeCycleOrder =
+        private void HandleDeployChaffPerformed(InputAction.CallbackContext ctx)
         {
-            HardpointWeaponType.MissileShortRange,
-            HardpointWeaponType.MissileLongRange,
-            HardpointWeaponType.Bomb,
-            HardpointWeaponType.RocketPod,
-            HardpointWeaponType.MissilePlaceholder
+            if (inputBlocked || boundChaff == null) return;
+            boundChaff.TryDeployChaff();
+        }
+
+        private static readonly SecondaryWeaponCategory[] CategoryCycleOrder =
+        {
+            SecondaryWeaponCategory.Missile,
+            SecondaryWeaponCategory.Rocket,
+            SecondaryWeaponCategory.Bomb
         };
 
         private void HandleCycleSecondaryPerformed(InputAction.CallbackContext ctx)
         {
             if (hardpoints.Length == 0) return;
 
-            int curIdx = Array.IndexOf(SecondaryTypeCycleOrder, selectedSecondaryType);
-            for (int step = 1; step <= SecondaryTypeCycleOrder.Length; step++)
+            int curIdx = Array.IndexOf(CategoryCycleOrder, selectedCategory);
+            for (int step = 1; step <= CategoryCycleOrder.Length; step++)
             {
-                var candType = SecondaryTypeCycleOrder[(Mathf.Max(-1, curIdx) + step) % SecondaryTypeCycleOrder.Length];
-                if (GetRemainingSecondaryCount(candType) > 0)
+                var candCat = CategoryCycleOrder[(Mathf.Max(-1, curIdx) + step) % CategoryCycleOrder.Length];
+                if (GetRemainingCategoryCount(candCat) > 0)
                 {
-                    selectedSecondaryType = candType;
+                    selectedCategory = candCat;
                     lastFiredHardpointIndex = -1;
+                    if (candCat == SecondaryWeaponCategory.Missile &&
+                        GetRemainingSecondaryCount(SelectedSecondaryType) <= 0)
+                    {
+                        selectedSeekerMode = GetRemainingSecondaryCount(HardpointWeaponType.HeatSeekingMissile) > 0
+                            ? MissileSeekerMode.Heat
+                            : MissileSeekerMode.Radar;
+                    }
                     UpdateSeekerActiveState();
-                    Debug.Log($"Secondary selected: {candType} (rem={GetRemainingSecondaryCount(candType)})");
                     return;
                 }
             }
-            selectedSecondaryType = HardpointWeaponType.Empty;
+            selectedCategory = SecondaryWeaponCategory.None;
             UpdateSeekerActiveState();
-            Debug.Log("Secondary: none");
+        }
+
+        private void HandleToggleSeekerModePerformed(InputAction.CallbackContext ctx)
+        {
+            if (inputBlocked || selectedCategory != SecondaryWeaponCategory.Missile) return;
+            selectedSeekerMode = selectedSeekerMode == MissileSeekerMode.Heat
+                ? MissileSeekerMode.Radar
+                : MissileSeekerMode.Heat;
+            lastFiredHardpointIndex = -1;
+            if (boundSeeker != null) boundSeeker.ReleaseLock();
+            if (boundRadarSeeker != null) boundRadarSeeker.ReleaseLock();
+            UpdateSeekerActiveState();
+        }
+
+        private void HandleToggleLockSystemPerformed(InputAction.CallbackContext ctx)
+        {
+            if (inputBlocked) return;
+            lockSystemEnabled = !lockSystemEnabled;
+            if (!lockSystemEnabled)
+            {
+                if (boundSeeker != null) boundSeeker.ReleaseLock();
+                if (boundRadarSeeker != null) boundRadarSeeker.ReleaseLock();
+                if (manualLockModeActive) SetManualLockMode(false);
+            }
+            UpdateSeekerActiveState();
+        }
+
+        private void HandleToggleManualLockPerformed(InputAction.CallbackContext ctx)
+        {
+            if (inputBlocked) return;
+            SetManualLockMode(!manualLockModeActive);
         }
 
         private void HandleToggleMouseAim(InputAction.CallbackContext ctx)

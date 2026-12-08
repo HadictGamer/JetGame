@@ -5,12 +5,16 @@ using UnityEngine;
 namespace JetCombat.Weapons
 {
     /// <summary>
-    /// Pooled missile/rocket/bomb projectile: sits mounted on the hardpoint, unparents in the exact same pose
-    /// when launched, renders a pooled fire-to-smoke ParticleSystem trail (missiles/rockets only), and explodes on hit.
+    /// Pooled missile/rocket/bomb projectile: sits mounted on the hardpoint (or pooled for rocket pods),
+    /// unparents in the exact same pose when launched, renders a pooled fire-to-smoke ParticleSystem trail
+    /// (missiles/rockets only), supports IR and Radar (mid-course + active terminal + chaff/beaming) guidance,
+    /// and explodes on proximity or impact.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public class OrdnanceProjectile : MonoBehaviour
     {
+        public static readonly List<OrdnanceProjectile> ActiveRadarMissiles = new List<OrdnanceProjectile>(32);
+
         [SerializeField, Min(0f)] private float ejectSpeed = 25f;
         [SerializeField, Min(10f)] private float rocketAcceleration = 110f;
         [SerializeField, Min(1f)] private float maxLifetime = 10f;
@@ -21,7 +25,12 @@ namespace JetCombat.Weapons
         private Collider ownCollider;
         private Collider[] ignoredJetColliders;
         private MissileData missileData;
+        private RocketData rocketData;
         private HeatSource currentTarget;
+        private RadarTarget currentRadarTarget;
+        private RadarSeeker datalinkSeeker;
+        private ChaffCloud decoyChaff;
+        private Transform launcherRoot;
         private GameObject explosionVisual;
         private ParticleSystem fireTrail;
         private ParticleSystem smokeTrail;
@@ -30,17 +39,27 @@ namespace JetCombat.Weapons
         private readonly List<DamageReceiver> hitReceivers = new List<DamageReceiver>(8);
 
         private float age;
-        private float flareCheckTimer;
+        private float decoyCheckTimer;
         private float explosionTimer;
         private bool jetCollisionsRestored;
         private bool exploded;
         private bool launched;
         private bool isBomb;
+        private bool isRocket;
+        private bool isRadarMissile;
+        private bool midCourseLost;
         private bool switchedToCoastSmoke;
+
+        public RadarTarget LockedRadarTarget => launched && !exploded && isRadarMissile && decoyChaff == null ? currentRadarTarget : null;
 
         private void Awake()
         {
             EnsureComponents();
+        }
+
+        private void OnDisable()
+        {
+            ActiveRadarMissiles.Remove(this);
         }
 
         private void EnsureComponents()
@@ -55,22 +74,24 @@ namespace JetCombat.Weapons
             if (explosionVisual != null) explosionVisual.SetActive(false);
         }
 
-        public void EnsureTrailSystems(bool createTrails)
+        public void EnsureTrailSystems(bool createTrails, bool fireEnabled = true)
         {
-            if (!createTrails || fireTrail != null) return;
+            if (!createTrails || smokeTrail != null) return;
 
             Shader particleShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
-            Material addMat = new Material(particleShader) { name = "Runtime_MissileFire_URP" };
-            addMat.SetColor("_BaseColor", Color.white);
-            if (addMat.HasProperty("_Surface")) addMat.SetFloat("_Surface", 1f);
-            if (addMat.HasProperty("_Blend")) addMat.SetFloat("_Blend", 2f);
+            if (fireEnabled)
+            {
+                Material addMat = new Material(particleShader) { name = "Runtime_MissileFire_URP" };
+                addMat.SetColor("_BaseColor", Color.white);
+                if (addMat.HasProperty("_Surface")) addMat.SetFloat("_Surface", 1f);
+                if (addMat.HasProperty("_Blend")) addMat.SetFloat("_Blend", 2f);
+                fireTrail = BuildTrailEmitter("MotorFireTrail", new Color(1f, 0.55f, 0.1f, 0.95f), 0.38f, 0.25f, 45f, addMat);
+            }
 
             Material alphaMat = new Material(particleShader) { name = "Runtime_MissileSmoke_URP" };
             alphaMat.SetColor("_BaseColor", Color.white);
             if (alphaMat.HasProperty("_Surface")) alphaMat.SetFloat("_Surface", 1f);
-
-            fireTrail = BuildTrailEmitter("MotorFireTrail", new Color(1f, 0.55f, 0.1f, 0.95f), 0.38f, 0.25f, 45f, addMat);
-            smokeTrail = BuildTrailEmitter("MotorSmokeTrail", new Color(0.22f, 0.22f, 0.24f, 0.65f), 0.75f, 1.4f, 28f, alphaMat);
+            smokeTrail = BuildTrailEmitter("MotorSmokeTrail", new Color(0.24f, 0.24f, 0.26f, 0.65f), 0.72f, 1.3f, 28f, alphaMat);
         }
 
         private ParticleSystem BuildTrailEmitter(string goName, Color startCol, float startSize, float lifetime, float rate, Material mat)
@@ -102,9 +123,17 @@ namespace JetCombat.Weapons
         public void MountOnPylon(Transform pylon, Vector3 localPos, Quaternion localRot, Vector3 localScale)
         {
             EnsureComponents();
+            ActiveRadarMissiles.Remove(this);
             launched = false;
             exploded = false;
+            isBomb = false;
+            isRocket = false;
+            isRadarMissile = false;
+            midCourseLost = false;
             currentTarget = null;
+            currentRadarTarget = null;
+            datalinkSeeker = null;
+            decoyChaff = null;
             if (explosionVisual != null) explosionVisual.SetActive(false);
             if (fireTrail != null) fireTrail.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             if (smokeTrail != null) smokeTrail.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -123,26 +152,89 @@ namespace JetCombat.Weapons
             gameObject.SetActive(true);
         }
 
-        public void Launch(Vector3 inheritedVelocity, Collider[] jetColliders, MissileData data, HeatSource initialTarget, bool isBombWeapon)
+        public void Launch(
+            Vector3 inheritedVelocity,
+            Collider[] jetColliders,
+            MissileData data,
+            HeatSource initialTarget,
+            bool isBombWeapon,
+            RadarTarget radarTarget = null,
+            RadarSeeker seekerDatalink = null)
         {
             EnsureComponents();
             missileData = data;
+            rocketData = null;
             currentTarget = initialTarget;
+            currentRadarTarget = radarTarget;
+            datalinkSeeker = seekerDatalink;
+            decoyChaff = null;
+            launcherRoot = seekerDatalink != null ? seekerDatalink.transform.root : null;
             isBomb = isBombWeapon;
+            isRocket = false;
+            isRadarMissile = !isBomb && missileData != null && missileData.guidanceMode == MissileGuidanceMode.Radar;
+            midCourseLost = isRadarMissile && (currentRadarTarget == null || datalinkSeeker == null);
             launched = true;
             exploded = false;
             switchedToCoastSmoke = false;
             explosionTimer = 0f;
             if (explosionVisual != null) explosionVisual.SetActive(false);
 
+            if (isRadarMissile && !ActiveRadarMissiles.Contains(this))
+            {
+                ActiveRadarMissiles.Add(this);
+            }
+
             // Detach exact mounted mesh in the exact same world pose
             transform.SetParent(null, true);
             Vector3 dir = transform.forward;
             Quaternion spawnRot = transform.rotation;
 
+            SetupLaunchPhysics(inheritedVelocity, dir, spawnRot, jetColliders, isBomb ? 2f : (missileData != null ? missileData.ejectSpeed : ejectSpeed), isBomb);
+
+            if (!isBomb)
+            {
+                if (fireTrail != null) fireTrail.Play(true);
+                if (smokeTrail != null) smokeTrail.Play(true);
+            }
+        }
+
+        public void LaunchRocket(Vector3 worldPos, Quaternion worldRot, Vector3 inheritedVelocity, Collider[] jetColliders, RocketData data)
+        {
+            EnsureComponents();
+            missileData = null;
+            rocketData = data;
+            currentTarget = null;
+            currentRadarTarget = null;
+            datalinkSeeker = null;
+            decoyChaff = null;
+            launcherRoot = null;
+            isBomb = false;
+            isRocket = true;
+            isRadarMissile = false;
+            midCourseLost = false;
+            launched = true;
+            exploded = false;
+            switchedToCoastSmoke = false;
+            explosionTimer = 0f;
+            if (explosionVisual != null) explosionVisual.SetActive(false);
+
+            transform.SetParent(null, false);
+            transform.SetPositionAndRotation(worldPos, worldRot);
+            gameObject.SetActive(true);
+
+            Vector3 dir = worldRot * Vector3.forward;
+            float initSpeed = rocketData != null ? rocketData.rocketSpeed : 380f;
+            SetupLaunchPhysics(inheritedVelocity, dir, worldRot, jetColliders, initSpeed, false);
+
+            if (fireTrail != null) fireTrail.Play(true);
+            if (smokeTrail != null) smokeTrail.Play(true);
+        }
+
+        private void SetupLaunchPhysics(Vector3 inheritedVelocity, Vector3 dir, Quaternion spawnRot, Collider[] jetColliders, float initSpeed, bool gravity)
+        {
             ignoredJetColliders = jetColliders;
             age = 0f;
-            flareCheckTimer = 0f;
+            decoyCheckTimer = 0f;
             jetCollisionsRestored = false;
             SetJetCollisionIgnored(true);
             if (ownCollider != null) ownCollider.enabled = true;
@@ -150,21 +242,14 @@ namespace JetCombat.Weapons
             if (rb != null)
             {
                 rb.isKinematic = false;
-                rb.useGravity = isBomb;
-                rb.linearDamping = isBomb ? 0.01f : 0.02f;
-                rb.constraints = isBomb ? RigidbodyConstraints.None : RigidbodyConstraints.FreezeRotation;
+                rb.useGravity = gravity;
+                rb.linearDamping = gravity ? 0.01f : 0.02f;
+                rb.constraints = gravity ? RigidbodyConstraints.None : RigidbodyConstraints.FreezeRotation;
                 rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
                 rb.position = transform.position;
                 rb.rotation = spawnRot;
-                float initEject = isBomb ? 2f : (missileData != null ? missileData.ejectSpeed : ejectSpeed);
-                rb.linearVelocity = inheritedVelocity + dir * initEject + (isBomb ? Vector3.down * 4f : Vector3.zero);
+                rb.linearVelocity = inheritedVelocity + dir * initSpeed + (gravity ? Vector3.down * 4f : Vector3.zero);
                 rb.angularVelocity = Vector3.zero;
-            }
-
-            if (!isBomb)
-            {
-                if (fireTrail != null) fireTrail.Play(true);
-                if (smokeTrail != null) smokeTrail.Play(true);
             }
         }
 
@@ -186,14 +271,20 @@ namespace JetCombat.Weapons
             float dt = Time.fixedDeltaTime;
             age += dt;
 
-            float ignoreDur = missileData != null ? missileData.ignoreJetDuration : ignoreJetDuration;
+            float ignoreDur = isRocket
+                ? (rocketData != null ? rocketData.ignoreJetDuration : 0.4f)
+                : (missileData != null ? missileData.ignoreJetDuration : ignoreJetDuration);
             if (!jetCollisionsRestored && age >= ignoreDur)
             {
                 jetCollisionsRestored = true;
                 SetJetCollisionIgnored(false);
             }
 
-            float lifeLimit = isBomb ? 20f : (missileData != null ? missileData.maxLifetime : maxLifetime);
+            float lifeLimit = isBomb
+                ? 20f
+                : (isRocket
+                    ? (rocketData != null ? rocketData.maxLifetime : 8f)
+                    : (missileData != null ? missileData.maxLifetime : maxLifetime));
             if (age >= lifeLimit)
             {
                 StopTrails();
@@ -203,9 +294,15 @@ namespace JetCombat.Weapons
 
             if (isBomb) return;
 
-            float burnTime = missileData != null ? missileData.motorBurnTime : 4.5f;
-            float accel = missileData != null ? missileData.rocketAcceleration : rocketAcceleration;
-            float maxSpd = missileData != null ? missileData.maxSpeed : 620f;
+            float burnTime = isRocket
+                ? (rocketData != null ? rocketData.motorBurnTime : 1.8f)
+                : (missileData != null ? missileData.motorBurnTime : 4.5f);
+            float accel = isRocket
+                ? (rocketData != null ? rocketData.rocketAcceleration : 90f)
+                : (missileData != null ? missileData.rocketAcceleration : rocketAcceleration);
+            float maxSpd = isRocket
+                ? (rocketData != null ? rocketData.maxSpeed : 650f)
+                : (missileData != null ? missileData.maxSpeed : 620f);
 
             if (age <= burnTime)
             {
@@ -220,10 +317,19 @@ namespace JetCombat.Weapons
                 if (fireTrail != null) fireTrail.Stop(true, ParticleSystemStopBehavior.StopEmitting);
             }
 
-            UpdateGuidanceAndFuze(dt, ignoreDur);
+            if (isRocket) return;
+
+            if (isRadarMissile)
+            {
+                UpdateRadarGuidanceAndFuze(dt, ignoreDur);
+            }
+            else
+            {
+                UpdateInfraredGuidanceAndFuze(dt, ignoreDur);
+            }
         }
 
-        private void UpdateGuidanceAndFuze(float dt, float ignoreDur)
+        private void UpdateInfraredGuidanceAndFuze(float dt, float ignoreDur)
         {
             if (missileData == null) return;
 
@@ -236,52 +342,141 @@ namespace JetCombat.Weapons
                 else
                 {
                     Vector3 toT = currentTarget.WorldPosition - transform.position;
-                    float dist = toT.magnitude;
-                    float angle = Vector3.Angle(transform.forward, toT);
-                    if (dist > missileData.seekerMaxRange || angle > missileData.seekerConeHalfAngleDeg)
+                    if (toT.magnitude > missileData.seekerMaxRange || Vector3.Angle(transform.forward, toT) > missileData.seekerConeHalfAngleDeg)
                     {
                         currentTarget = null;
                     }
                 }
             }
 
-            flareCheckTimer -= dt;
-            if (flareCheckTimer <= 0f)
+            decoyCheckTimer -= dt;
+            if (decoyCheckTimer <= 0f)
             {
-                flareCheckTimer = missileData.flareDecoyCheckInterval;
+                decoyCheckTimer = missileData.flareDecoyCheckInterval;
                 CheckFlareDecoy();
             }
 
             if (age >= ignoreDur && currentTarget != null && !currentTarget.IsFlare)
             {
-                float distToTarget = Vector3.Distance(transform.position, currentTarget.WorldPosition);
-                if (distToTarget <= missileData.proximityRadius)
+                if (Vector3.Distance(transform.position, currentTarget.WorldPosition) <= missileData.proximityRadius)
                 {
                     Explode();
                     return;
                 }
             }
 
-            if (currentTarget != null && rb != null)
+            if (currentTarget != null)
             {
-                Vector3 r = currentTarget.WorldPosition - transform.position;
-                float rSq = r.sqrMagnitude;
-                if (rSq > 1f)
-                {
-                    Vector3 relVel = currentTarget.Velocity - rb.linearVelocity;
-                    Vector3 losRate = Vector3.Cross(r, relVel) / rSq;
-                    float speed = Mathf.Max(rb.linearVelocity.magnitude, 25f);
-                    Vector3 accelCmd = missileData.pnNavGain * speed * Vector3.Cross(losRate, transform.forward);
-                    Vector3 desiredDir = (transform.forward * speed + accelCmd * dt + r.normalized * (speed * 0.25f * dt)).normalized;
+                SteerProportionalNavigation(currentTarget.WorldPosition, currentTarget.Velocity, dt);
+            }
+        }
 
-                    float maxStepRad = missileData.maxTurnRateDegPerSec * Mathf.Deg2Rad * dt;
-                    Vector3 newDir = Vector3.RotateTowards(transform.forward, desiredDir, maxStepRad, 0f);
-                    Quaternion newRot = Quaternion.LookRotation(newDir);
-                    transform.rotation = newRot;
-                    rb.rotation = newRot;
-                    rb.linearVelocity = newDir * speed;
+        private void UpdateRadarGuidanceAndFuze(float dt, float ignoreDur)
+        {
+            if (missileData == null || midCourseLost) return;
+
+            bool inMidCourse = age < missileData.midCourseDuration;
+            if (inMidCourse)
+            {
+                // Mid-course datalink: player/launcher must maintain radar lock until active seeker takeover
+                if (datalinkSeeker == null || !datalinkSeeker.HasLock || datalinkSeeker.LockedTarget != currentRadarTarget)
+                {
+                    midCourseLost = true;
+                    currentRadarTarget = null;
+                    ActiveRadarMissiles.Remove(this);
+                    return;
                 }
             }
+            else
+            {
+                // Active radar seeker takeover
+                if (decoyChaff != null)
+                {
+                    if (!decoyChaff.gameObject.activeInHierarchy ||
+                        Vector3.Distance(transform.position, decoyChaff.WorldPosition) > missileData.seekerMaxRange ||
+                        Vector3.Angle(transform.forward, decoyChaff.WorldPosition - transform.position) > missileData.seekerConeHalfAngleDeg)
+                    {
+                        decoyChaff = null;
+                    }
+                }
+
+                if (decoyChaff == null && currentRadarTarget != null)
+                {
+                    if (!currentRadarTarget.gameObject.activeInHierarchy)
+                    {
+                        currentRadarTarget = null;
+                    }
+                    else
+                    {
+                        Vector3 toT = currentRadarTarget.WorldPosition - transform.position;
+                        if (toT.magnitude > missileData.seekerMaxRange ||
+                            Vector3.Angle(transform.forward, toT) > missileData.seekerConeHalfAngleDeg ||
+                            !HasClearTerrainLineOfSight(transform.position, currentRadarTarget.WorldPosition, currentRadarTarget.transform.root))
+                        {
+                            currentRadarTarget = null;
+                        }
+                    }
+                }
+
+                decoyCheckTimer -= dt;
+                if (decoyCheckTimer <= 0f)
+                {
+                    decoyCheckTimer = missileData.chaffDecoyCheckInterval;
+                    CheckChaffDecoy();
+                }
+            }
+
+            if (age >= ignoreDur && decoyChaff == null && currentRadarTarget != null)
+            {
+                if (Vector3.Distance(transform.position, currentRadarTarget.WorldPosition) <= missileData.proximityRadius)
+                {
+                    Explode();
+                    return;
+                }
+            }
+
+            if (decoyChaff != null)
+            {
+                SteerProportionalNavigation(decoyChaff.WorldPosition, decoyChaff.Velocity, dt);
+            }
+            else if (currentRadarTarget != null)
+            {
+                SteerProportionalNavigation(currentRadarTarget.WorldPosition, currentRadarTarget.Velocity, dt);
+            }
+        }
+
+        private void SteerProportionalNavigation(Vector3 targetPos, Vector3 targetVel, float dt)
+        {
+            if (rb == null) return;
+            Vector3 r = targetPos - transform.position;
+            float rSq = r.sqrMagnitude;
+            if (rSq <= 1f) return;
+
+            Vector3 relVel = targetVel - rb.linearVelocity;
+            Vector3 losRate = Vector3.Cross(r, relVel) / rSq;
+            float speed = Mathf.Max(rb.linearVelocity.magnitude, 25f);
+            Vector3 accelCmd = missileData.pnNavGain * speed * Vector3.Cross(losRate, transform.forward);
+            Vector3 desiredDir = (transform.forward * speed + accelCmd * dt + r.normalized * (speed * 0.25f * dt)).normalized;
+
+            float maxStepRad = missileData.maxTurnRateDegPerSec * Mathf.Deg2Rad * dt;
+            Vector3 newDir = Vector3.RotateTowards(transform.forward, desiredDir, maxStepRad, 0f);
+            Quaternion newRot = Quaternion.LookRotation(newDir);
+            transform.rotation = newRot;
+            rb.rotation = newRot;
+            rb.linearVelocity = newDir * speed;
+        }
+
+        private bool HasClearTerrainLineOfSight(Vector3 origin, Vector3 targetPos, Transform targetRoot)
+        {
+            if (Physics.Linecast(origin, targetPos, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore))
+            {
+                Transform hitRoot = hit.transform != null ? hit.transform.root : null;
+                if (hitRoot != transform.root && hitRoot != launcherRoot && hitRoot != targetRoot)
+                {
+                    return false;
+                }
+            }
+            return true;
         }
 
         private void CheckFlareDecoy()
@@ -314,10 +509,61 @@ namespace JetCombat.Weapons
             }
         }
 
+        private void CheckChaffDecoy()
+        {
+            if (decoyChaff != null) return;
+            var clouds = ChaffCloud.ActiveClouds;
+            if (clouds.Count == 0) return;
+
+            float coneDeg = missileData.seekerConeHalfAngleDeg;
+            float beamingBoost = 1f;
+            Vector3 losDir = transform.forward;
+
+            if (currentRadarTarget != null)
+            {
+                Vector3 toT = currentRadarTarget.WorldPosition - transform.position;
+                if (toT.sqrMagnitude > 1f) losDir = toT.normalized;
+                Vector3 tgtVel = currentRadarTarget.Velocity;
+                if (tgtVel.sqrMagnitude > 25f)
+                {
+                    float aspectDeg = Vector3.Angle(tgtVel.normalized, losDir);
+                    float beamDiff = Mathf.Abs(aspectDeg - missileData.beamingAngleDeg);
+                    if (beamDiff <= missileData.beamingToleranceDeg)
+                    {
+                        beamingBoost = 1.45f;
+                    }
+                }
+            }
+
+            for (int i = 0; i < clouds.Count; i++)
+            {
+                ChaffCloud cloud = clouds[i];
+                if (cloud == null || !cloud.gameObject.activeInHierarchy) continue;
+
+                Vector3 toCloud = cloud.WorldPosition - transform.position;
+                float dist = toCloud.magnitude;
+                if (dist > missileData.seekerMaxRange || dist < 1f) continue;
+
+                float angleFromLos = Vector3.Angle(losDir, toCloud);
+                if (angleFromLos > coneDeg) continue;
+
+                float angleFactor = 1f - (angleFromLos / Mathf.Max(coneDeg, 1f)) * 0.65f;
+                float distFactor = Mathf.Clamp01(1f - dist / 3500f);
+                float chance = Mathf.Clamp01(missileData.chaffDecoyBaseChance * beamingBoost * angleFactor * (0.4f + 0.6f * distFactor));
+                if (Random.value <= chance)
+                {
+                    decoyChaff = cloud;
+                    return;
+                }
+            }
+        }
+
         private void OnCollisionEnter(Collision collision)
         {
             if (!launched || exploded) return;
-            float ignoreDur = missileData != null ? missileData.ignoreJetDuration : ignoreJetDuration;
+            float ignoreDur = isRocket
+                ? (rocketData != null ? rocketData.ignoreJetDuration : 0.4f)
+                : (missileData != null ? missileData.ignoreJetDuration : ignoreJetDuration);
             if (age < ignoreDur && ignoredJetColliders != null)
             {
                 for (int i = 0; i < ignoredJetColliders.Length; i++)
@@ -333,10 +579,15 @@ namespace JetCombat.Weapons
         {
             if (exploded) return;
             exploded = true;
+            ActiveRadarMissiles.Remove(this);
             StopTrails();
 
-            float radius = missileData != null ? missileData.explosionRadius : (isBomb ? 35f : 28f);
-            float energy = missileData != null ? missileData.explosionEnergy : (isBomb ? 450f : impactEnergy);
+            float radius = isRocket
+                ? (rocketData != null ? rocketData.explosionRadius : 18f)
+                : (missileData != null ? missileData.explosionRadius : (isBomb ? 35f : 28f));
+            float energy = isRocket
+                ? (rocketData != null ? rocketData.explosionEnergy : 180f)
+                : (missileData != null ? missileData.explosionEnergy : (isBomb ? 450f : impactEnergy));
 
             int hitCount = Physics.OverlapSphereNonAlloc(transform.position, radius, overlapHits, ~0, QueryTriggerInteraction.Ignore);
             hitReceivers.Clear();

@@ -10,11 +10,26 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 52cba654867a4564cb332739fa66a428, type: 3}
-  m_Name: DefaultMissileData
+  m_Name: DefaultHeatSeekingMissileData
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.MissileData
+  guidanceMode: 0
   seekerConeHalfAngleDeg: 25
+  autoLockConeHalfAngleDeg: 9
+  maxTrackAngleDeg: 42
   seekerMaxRange: 4000
   minLockHeat: 20
+  aimHoverAngleDeg: 4.5
+  autoMinLockTime: 1.8
+  autoMaxLockTime: 3.8
+  manualMinLockTime: 0.8
+  manualMaxLockTime: 1.8
+  lockDrainRate: 0.55
+  lockBreakGraceTime: 0.65
+  midCourseDuration: 1.5
+  lockColorStart: {r: 1, g: 1, b: 1, a: 1}
+  lockColorMid1: {r: 1, g: 0.92, b: 0.16, a: 1}
+  lockColorMid2: {r: 1, g: 0.52, b: 0.08, a: 1}
+  lockColorFinal: {r: 1, g: 0.14, b: 0.12, a: 1}
   ejectSpeed: 25
   rocketAcceleration: 110
   motorBurnTime: 4.5
@@ -28,5 +43,9 @@ MonoBehaviour:
   explosionEnergy: 320
   flareDecoyBaseChance: 0.65
   flareDecoyCheckInterval: 0.15
+  chaffDecoyBaseChance: 0.65
+  chaffDecoyCheckInterval: 0.15
+  beamingAngleDeg: 90
+  beamingToleranceDeg: 22
   lockToneFreqHz: 880
   lockToneVolume: 0.08

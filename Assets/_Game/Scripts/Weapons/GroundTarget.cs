@@ -3,27 +3,74 @@ using UnityEngine;
 namespace JetCombat.Weapons
 {
     /// <summary>
-    /// Simple static ground target box with health for cannon testing.
+    /// Destructible ground target (vehicle, radar, crate, building) with health,
+    /// lockable flag, and Heat/Radar signatures so missiles can lock and hit it.
     /// </summary>
     public class GroundTarget : MonoBehaviour
     {
         [SerializeField, Min(1f)] private float maxHealth = 100f;
+        [SerializeField] private bool lockable = true;
+        [SerializeField, Min(0f)] private float heatSignature = 85f;
+        [SerializeField, Min(0f)] private float radarCrossSection = 1.4f;
         [SerializeField] private Color intactColor = new Color(0.85f, 0.35f, 0.15f, 1f);
         [SerializeField] private Color destroyedColor = new Color(0.18f, 0.18f, 0.19f, 1f);
 
         private float currentHealth;
         private MeshRenderer meshRenderer;
         private MaterialPropertyBlock propBlock;
+        private HeatSource heatSource;
+        private RadarTarget radarTarget;
 
         public float Health => currentHealth;
         public bool IsDestroyed => currentHealth <= 0f;
+        public bool Lockable => lockable && !IsDestroyed;
 
         private void Awake()
         {
             currentHealth = maxHealth;
             meshRenderer = GetComponent<MeshRenderer>();
             propBlock = new MaterialPropertyBlock();
+            EnsureSignatures();
             UpdateVisual();
+        }
+
+        public void ConfigureTarget(bool canLock, float heat, float rcs, float hp, Color? intact = null)
+        {
+            lockable = canLock;
+            heatSignature = Mathf.Max(0f, heat);
+            radarCrossSection = Mathf.Max(0f, rcs);
+            maxHealth = Mathf.Max(1f, hp);
+            currentHealth = maxHealth;
+            if (intact.HasValue) intactColor = intact.Value;
+            EnsureSignatures();
+            UpdateVisual();
+        }
+
+        private void EnsureSignatures()
+        {
+            if (heatSource == null) heatSource = GetComponent<HeatSource>();
+            if (lockable && heatSignature > 0f)
+            {
+                if (heatSource == null) heatSource = gameObject.AddComponent<HeatSource>();
+                heatSource.Configure(heatSignature, false);
+                heatSource.enabled = !IsDestroyed;
+            }
+            else if (heatSource != null)
+            {
+                heatSource.enabled = false;
+            }
+
+            if (radarTarget == null) radarTarget = GetComponent<RadarTarget>();
+            if (lockable && radarCrossSection > 0f)
+            {
+                if (radarTarget == null) radarTarget = gameObject.AddComponent<RadarTarget>();
+                radarTarget.Configure(radarCrossSection);
+                radarTarget.enabled = !IsDestroyed;
+            }
+            else if (radarTarget != null)
+            {
+                radarTarget.enabled = false;
+            }
         }
 
         public void ApplyDamage(float energy)
@@ -31,6 +78,11 @@ namespace JetCombat.Weapons
             if (IsDestroyed || energy <= 0f) return;
 
             currentHealth = Mathf.Max(0f, currentHealth - energy);
+            if (IsDestroyed)
+            {
+                if (heatSource != null) heatSource.enabled = false;
+                if (radarTarget != null) radarTarget.enabled = false;
+            }
             UpdateVisual();
             Debug.Log($"[GroundTarget] {name} hit! energy={energy:0.0}, hp={currentHealth:0.0}/{maxHealth:0}");
         }
@@ -38,6 +90,7 @@ namespace JetCombat.Weapons
         public void ResetTarget()
         {
             currentHealth = maxHealth;
+            EnsureSignatures();
             UpdateVisual();
         }
 

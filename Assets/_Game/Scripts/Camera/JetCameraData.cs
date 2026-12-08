@@ -32,6 +32,17 @@ namespace JetCombat.Camera
         [Range(0.02f, 0.5f)] public float zoomStepPerNotch = 0.15f;
         [Min(1f)] public float zoomSmoothSpeed = 24f;
 
+        [Header("Manual Targeting Camera")]
+        public Vector3 targetingLocalOffset = new Vector3(0f, 1.0f, 11.0f);
+        [Range(55f, 75f)] public float targetingBaseFov = 65f;
+        [Range(30f, 60f)] public float targetingZoomMinFov = 42f;
+        [Range(60f, 80f)] public float targetingZoomMaxFov = 70f;
+        [Range(0.05f, 0.5f)] public float targetingZoomStepPerNotch = 0.2f;
+        [Min(1f)] public float targetingZoomSmoothSpeed = 14f;
+        [Min(1f)] public float targetingRotationSmoothSpeed = 18f;
+        [Min(0.1f)] public float targetingNearClip = 0.3f;
+        public bool targetingHideOwnJetRenderers = true;
+
         [Header("HUD Warnings")]
         [Min(0f)] public float lowAltitudeThreshold = 50f;
         [Min(0f)] public float lowAltitudeMinAirspeed = 25f;

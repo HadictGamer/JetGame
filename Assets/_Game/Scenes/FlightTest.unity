@@ -1145,6 +1145,18 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 8386150015491439827, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
       insertIndex: -1
       addedObject: {fileID: 964157459}
+    - targetCorrespondingSourceObject: {fileID: 8386150015491439827, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 964157463}
+    - targetCorrespondingSourceObject: {fileID: 8386150015491439827, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 964157462}
+    - targetCorrespondingSourceObject: {fileID: 8386150015491439827, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 964157461}
+    - targetCorrespondingSourceObject: {fileID: 8386150015491439827, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 964157472}
     - targetCorrespondingSourceObject: {fileID: 962916992419525195, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1642332952}
@@ -2900,6 +2912,7 @@ MonoBehaviour:
   loadoutData: {fileID: 11400000, guid: 6d965230e0edf8c43bbbb31aab0009d5, type: 2}
   fallbackOrdnancePrefab: {fileID: 6087951022503411001, guid: 58de7fa2b977e2d42a7b7d7607d29021, type: 3}
   defaultMissileData: {fileID: 11400000, guid: 3e32e8aa09fc2fb4d99e0d746377d3e1, type: 2}
+  defaultRocketData: {fileID: 11400000, guid: 5f5050228c59a0a4a96e874bd9d85c68, type: 2}
   hardpointIndex: 2
   autoDetectIndexFromName: 1
 --- !u!1 &225939082
@@ -4322,6 +4335,7 @@ MonoBehaviour:
   loadoutData: {fileID: 11400000, guid: 6d965230e0edf8c43bbbb31aab0009d5, type: 2}
   fallbackOrdnancePrefab: {fileID: 6087951022503411001, guid: 58de7fa2b977e2d42a7b7d7607d29021, type: 3}
   defaultMissileData: {fileID: 11400000, guid: 3e32e8aa09fc2fb4d99e0d746377d3e1, type: 2}
+  defaultRocketData: {fileID: 11400000, guid: 5f5050228c59a0a4a96e874bd9d85c68, type: 2}
   hardpointIndex: 7
   autoDetectIndexFromName: 1
 --- !u!1 &350997869
@@ -7046,11 +7060,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Input.LocalJetBinder
   playerInput: {fileID: 578623149}
   cameraController: {fileID: 1763166313}
+  targetingCameraController: {fileID: 1763166315}
   hudController: {fileID: 1256172158}
   damageDebugController: {fileID: 578623153}
   damageDebugHUD: {fileID: 1256172166}
   weaponHUD: {fileID: 1256172167}
   seekerHUD: {fileID: 1256172168}
+  rwrHUD: {fileID: 1256172169}
+  bombImpactMarker: {fileID: 1256172170}
   respawnController: {fileID: 578623154}
   graphicsSettingsManager: {fileID: 720460212}
   mainCamera: {fileID: 15768244}
@@ -7073,6 +7090,8 @@ MonoBehaviour:
   invertPitch: 0
   mouseAimEnabled: 0
   stickInputRampTime: 0.1
+  manualLockControlScale: 0.25
+  manualPointerSensitivity: 1
 --- !u!114 &578623150
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7699,6 +7718,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.GroundTarget
   maxHealth: 100
+  lockable: 1
+  heatSignature: 85
+  radarCrossSection: 1.4
   intactColor: {r: 0.85, g: 0.35, b: 0.15, a: 1}
   destroyedColor: {r: 0.18, g: 0.18, b: 0.19, a: 1}
 --- !u!23 &618636025
@@ -9220,6 +9242,170 @@ Transform:
   - {fileID: 161429039}
   m_Father: {fileID: 699906920}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &730257883
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 730257890}
+  - component: {fileID: 730257889}
+  - component: {fileID: 730257888}
+  - component: {fileID: 730257887}
+  - component: {fileID: 730257886}
+  - component: {fileID: 730257885}
+  - component: {fileID: 730257884}
+  m_Layer: 0
+  m_Name: GroundTarget_Vehicle
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &730257884
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 730257883}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc8a3532f5985f847ba8f7d20cf5b8f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.RadarTarget
+  radarCrossSection: 1.6
+  sourceRigidbody: {fileID: 0}
+  damageReceiver: {fileID: 0}
+--- !u!114 &730257885
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 730257883}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 817deb2f028aa0e458831a26888aa9d4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.HeatSource
+  heatValue: 95
+  isFlare: 0
+  sourceRigidbody: {fileID: 0}
+  damageReceiver: {fileID: 0}
+--- !u!114 &730257886
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 730257883}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04cd56dd848a04245aefb9b6f7dae44a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.GroundTarget
+  maxHealth: 120
+  lockable: 1
+  heatSignature: 95
+  radarCrossSection: 1.6
+  intactColor: {r: 0.75, g: 0.45, b: 0.18, a: 1}
+  destroyedColor: {r: 0.18, g: 0.18, b: 0.19, a: 1}
+--- !u!23 &730257887
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 730257883}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 3b4d24fb3ff348642a5365acf3e27dd2, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &730257888
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 730257883}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!33 &730257889
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 730257883}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!4 &730257890
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 730257883}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 45, y: 1.4073242, z: 320}
+  m_LocalScale: {x: 4.5, y: 2.8, z: 8.5}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &733191205 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 4727986812683201015, guid: ddce0960afc068f43a2f62e54177db57, type: 3}
@@ -9240,6 +9426,7 @@ MonoBehaviour:
   loadoutData: {fileID: 11400000, guid: 6d965230e0edf8c43bbbb31aab0009d5, type: 2}
   fallbackOrdnancePrefab: {fileID: 6087951022503411001, guid: 58de7fa2b977e2d42a7b7d7607d29021, type: 3}
   defaultMissileData: {fileID: 11400000, guid: 3e32e8aa09fc2fb4d99e0d746377d3e1, type: 2}
+  defaultRocketData: {fileID: 11400000, guid: 5f5050228c59a0a4a96e874bd9d85c68, type: 2}
   hardpointIndex: 5
   autoDetectIndexFromName: 1
 --- !u!1 &734695124
@@ -9317,6 +9504,170 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 734695124}
   m_CullTransparentMesh: 1
+--- !u!1 &735976056
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 735976063}
+  - component: {fileID: 735976062}
+  - component: {fileID: 735976061}
+  - component: {fileID: 735976060}
+  - component: {fileID: 735976059}
+  - component: {fileID: 735976058}
+  - component: {fileID: 735976057}
+  m_Layer: 0
+  m_Name: GroundTarget_Bunker
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &735976057
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 735976056}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc8a3532f5985f847ba8f7d20cf5b8f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.RadarTarget
+  radarCrossSection: 0.5
+  sourceRigidbody: {fileID: 0}
+  damageReceiver: {fileID: 0}
+--- !u!114 &735976058
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 735976056}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 817deb2f028aa0e458831a26888aa9d4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.HeatSource
+  heatValue: 5
+  isFlare: 0
+  sourceRigidbody: {fileID: 0}
+  damageReceiver: {fileID: 0}
+--- !u!114 &735976059
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 735976056}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04cd56dd848a04245aefb9b6f7dae44a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.GroundTarget
+  maxHealth: 260
+  lockable: 1
+  heatSignature: 5
+  radarCrossSection: 0.5
+  intactColor: {r: 0.55, g: 0.56, b: 0.54, a: 1}
+  destroyedColor: {r: 0.18, g: 0.18, b: 0.19, a: 1}
+--- !u!23 &735976060
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 735976056}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 3b4d24fb3ff348642a5365acf3e27dd2, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &735976061
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 735976056}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!33 &735976062
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 735976056}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!4 &735976063
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 735976056}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 60, y: 2.1073241, z: 500}
+  m_LocalScale: {x: 9, y: 4.2, z: 9}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &737376584
 GameObject:
   m_ObjectHideFlags: 0
@@ -10748,6 +11099,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.GroundTarget
   maxHealth: 100
+  lockable: 1
+  heatSignature: 85
+  radarCrossSection: 1.4
   intactColor: {r: 0.85, g: 0.35, b: 0.15, a: 1}
   destroyedColor: {r: 0.18, g: 0.18, b: 0.19, a: 1}
 --- !u!23 &887799433
@@ -11539,6 +11893,309 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 921320138}
   m_CullTransparentMesh: 1
+--- !u!1 &933111882
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 933111889}
+  - component: {fileID: 933111888}
+  - component: {fileID: 933111887}
+  - component: {fileID: 933111886}
+  - component: {fileID: 933111885}
+  - component: {fileID: 933111884}
+  - component: {fileID: 933111883}
+  m_Layer: 0
+  m_Name: GroundTarget_Radar
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &933111883
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 933111882}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc8a3532f5985f847ba8f7d20cf5b8f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.RadarTarget
+  radarCrossSection: 2.4
+  sourceRigidbody: {fileID: 0}
+  damageReceiver: {fileID: 0}
+--- !u!114 &933111884
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 933111882}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 817deb2f028aa0e458831a26888aa9d4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.HeatSource
+  heatValue: 70
+  isFlare: 0
+  sourceRigidbody: {fileID: 0}
+  damageReceiver: {fileID: 0}
+--- !u!114 &933111885
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 933111882}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04cd56dd848a04245aefb9b6f7dae44a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.GroundTarget
+  maxHealth: 100
+  lockable: 1
+  heatSignature: 70
+  radarCrossSection: 2.4
+  intactColor: {r: 0.32, g: 0.58, b: 0.72, a: 1}
+  destroyedColor: {r: 0.18, g: 0.18, b: 0.19, a: 1}
+--- !u!23 &933111886
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 933111882}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 3b4d24fb3ff348642a5365acf3e27dd2, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!136 &933111887
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 933111882}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.5
+  m_Height: 2
+  m_Direction: 1
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!33 &933111888
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 933111882}
+  m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!4 &933111889
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 933111882}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -55, y: 2.2573242, z: 420}
+  m_LocalScale: {x: 5, y: 4.5, z: 5}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &935712751
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 935712752}
+  - component: {fileID: 935712754}
+  - component: {fileID: 935712753}
+  m_Layer: 0
+  m_Name: RWRText
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &935712752
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 935712751}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 983443072}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &935712753
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 935712751}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.TextMeshPro::TMPro.TextMeshProUGUI
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_text: RWR LOCK
+  m_isRightToLeft: 0
+  m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  m_fontSharedMaterials: []
+  m_fontMaterial: {fileID: 0}
+  m_fontMaterials: []
+  m_fontColor32:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontColor: {r: 1, g: 1, b: 1, a: 1}
+  m_enableVertexGradient: 0
+  m_colorMode: 3
+  m_fontColorGradient:
+    topLeft: {r: 1, g: 1, b: 1, a: 1}
+    topRight: {r: 1, g: 1, b: 1, a: 1}
+    bottomLeft: {r: 1, g: 1, b: 1, a: 1}
+    bottomRight: {r: 1, g: 1, b: 1, a: 1}
+  m_fontColorGradientPreset: {fileID: 0}
+  m_spriteAsset: {fileID: 0}
+  m_tintAllSprites: 0
+  m_StyleSheet: {fileID: 0}
+  m_TextStyleHashCode: -1183493901
+  m_overrideHtmlColors: 0
+  m_faceColor:
+    serializedVersion: 2
+    rgba: 4294967295
+  m_fontSize: 20
+  m_fontSizeBase: 20
+  m_fontWeight: 400
+  m_enableAutoSizing: 0
+  m_fontSizeMin: 18
+  m_fontSizeMax: 72
+  m_fontStyle: 1
+  m_HorizontalAlignment: 2
+  m_VerticalAlignment: 512
+  m_textAlignment: 65535
+  m_characterSpacing: 0
+  m_characterHorizontalScale: 1
+  m_wordSpacing: 0
+  m_lineSpacing: 0
+  m_lineSpacingMax: 0
+  m_paragraphSpacing: 0
+  m_charWidthMaxAdj: 0
+  m_TextWrappingMode: 1
+  m_wordWrappingRatios: 0.4
+  m_overflowMode: 0
+  m_linkedTextComponent: {fileID: 0}
+  parentLinkedComponent: {fileID: 0}
+  m_enableKerning: 0
+  m_ActiveFontFeatures: 6e72656bu
+  m_enableExtraPadding: 0
+  checkPaddingRequired: 0
+  m_isRichText: 1
+  m_EmojiFallbackSupport: 1
+  m_parseCtrlCharacters: 1
+  m_isOrthographic: 1
+  m_isCullingEnabled: 0
+  m_horizontalMapping: 0
+  m_verticalMapping: 0
+  m_uvLineOffset: 0
+  m_geometrySortingOrder: 0
+  m_IsTextObjectScaleStatic: 0
+  m_VertexBufferAutoSizeReduction: 0
+  m_useMaxVisibleDescender: 1
+  m_pageToDisplay: 1
+  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_isUsingLegacyAnimationComponent: 0
+  m_isVolumetricText: 0
+  m_hasFontAssetChanged: 0
+  m_baseMaterial: {fileID: 0}
+  m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
+--- !u!222 &935712754
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 935712751}
+  m_CullTransparentMesh: 1
 --- !u!1 &956261183
 GameObject:
   m_ObjectHideFlags: 0
@@ -11745,6 +12402,66 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.MissileSeeker
   missileData: {fileID: 11400000, guid: 3e32e8aa09fc2fb4d99e0d746377d3e1, type: 2}
   lockToneSource: {fileID: 0}
+--- !u!114 &964157461
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 964157437}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc8a3532f5985f847ba8f7d20cf5b8f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.RadarTarget
+  radarCrossSection: 1
+  sourceRigidbody: {fileID: 0}
+  damageReceiver: {fileID: 0}
+--- !u!114 &964157462
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 964157437}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 94a14c208abe65e48a66f78c2d4c8ba2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.ChaffDispenser
+  chaffData: {fileID: 11400000, guid: cf11b7769d2995541943a52deea0be27, type: 2}
+  jetRigidbody: {fileID: 964157447}
+  damageReceiver: {fileID: 964157439}
+--- !u!114 &964157463
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 964157437}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed1a900035e07f044b068278b9a5f281, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.RadarSeeker
+  radarMissileData: {fileID: 11400000, guid: 58df584d13606fa45b50306d99fbff00, type: 2}
+  lockToneSource: {fileID: 0}
+--- !u!114 &964157472
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 964157437}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 75a1015c546befb4f9a345973a0398fa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.VFX.ContrailController
+  flightController: {fileID: 52376260}
+  effectsData: {fileID: 11400000, guid: 333d035a197b84648924cc2fd4aaf194, type: 2}
+  leftNozzleOffset: {x: -1.1, y: 0, z: -6.5}
+  rightNozzleOffset: {x: 1.1, y: 0, z: -6.5}
 --- !u!1 &966703647
 GameObject:
   m_ObjectHideFlags: 0
@@ -11902,6 +12619,7 @@ MonoBehaviour:
   loadoutData: {fileID: 11400000, guid: 6d965230e0edf8c43bbbb31aab0009d5, type: 2}
   fallbackOrdnancePrefab: {fileID: 6087951022503411001, guid: 58de7fa2b977e2d42a7b7d7607d29021, type: 3}
   defaultMissileData: {fileID: 11400000, guid: 3e32e8aa09fc2fb4d99e0d746377d3e1, type: 2}
+  defaultRocketData: {fileID: 11400000, guid: 5f5050228c59a0a4a96e874bd9d85c68, type: 2}
   hardpointIndex: 1
   autoDetectIndexFromName: 1
 --- !u!1 &974449656
@@ -12040,6 +12758,82 @@ CanvasRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 974449656}
+  m_CullTransparentMesh: 1
+--- !u!1 &983443071
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 983443072}
+  - component: {fileID: 983443074}
+  - component: {fileID: 983443073}
+  m_Layer: 0
+  m_Name: RWRIndicator
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &983443072
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 983443071}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 935712752}
+  m_Father: {fileID: 1256172164}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 1}
+  m_AnchorMax: {x: 0.5, y: 1}
+  m_AnchoredPosition: {x: 0, y: -95}
+  m_SizeDelta: {x: 180, y: 36}
+  m_Pivot: {x: 0.5, y: 1}
+--- !u!114 &983443073
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 983443071}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
+  m_Material: {fileID: 0}
+  m_Color: {r: 0.85, g: 0.15, b: 0.1, a: 0.85}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 0}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!222 &983443074
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 983443071}
   m_CullTransparentMesh: 1
 --- !u!1 &988770953
 GameObject:
@@ -13831,6 +14625,7 @@ MonoBehaviour:
   loadoutData: {fileID: 11400000, guid: 6d965230e0edf8c43bbbb31aab0009d5, type: 2}
   fallbackOrdnancePrefab: {fileID: 6087951022503411001, guid: 58de7fa2b977e2d42a7b7d7607d29021, type: 3}
   defaultMissileData: {fileID: 11400000, guid: 3e32e8aa09fc2fb4d99e0d746377d3e1, type: 2}
+  defaultRocketData: {fileID: 11400000, guid: 5f5050228c59a0a4a96e874bd9d85c68, type: 2}
   hardpointIndex: 6
   autoDetectIndexFromName: 1
 --- !u!1 &1155936056
@@ -15329,6 +16124,8 @@ GameObject:
   - component: {fileID: 1256172166}
   - component: {fileID: 1256172167}
   - component: {fileID: 1256172168}
+  - component: {fileID: 1256172169}
+  - component: {fileID: 1256172170}
   m_Layer: 0
   m_Name: FighterHUDCanvas
   m_TagString: Untagged
@@ -15491,6 +16288,7 @@ RectTransform:
   - {fileID: 1165018396}
   - {fileID: 1914321424}
   - {fileID: 540442386}
+  - {fileID: 983443072}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -15562,7 +16360,47 @@ MonoBehaviour:
   lockBox: {fileID: 1914321424}
   lockBoxImage: {fileID: 1914321425}
   canvasRect: {fileID: 1256172164}
-  lockColor: {r: 1, g: 0.22, b: 0.18, a: 0.95}
+  idleCenterBoxSize: {x: 108, y: 108}
+  trackingBoxSize: {x: 74, y: 74}
+  idleFillAlpha: 0.1
+  lockedFillAlpha: 0.22
+  outlineThickness: 2
+  bracketLength: 10
+--- !u!114 &1256172169
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1256172157}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3efae7cce14387144aa875ccfa2109b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.UI.RWRHUD
+  rwrIndicatorRoot: {fileID: 983443071}
+  rwrIconImage: {fileID: 983443073}
+  rwrLabelText: {fileID: 935712753}
+  rwrToneSource: {fileID: 0}
+  pulseSpeed: 6
+--- !u!114 &1256172170
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1256172157}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ce5af8eee93f8c14a938949ab3a5f086, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.UI.BombImpactMarker
+  ringColor: {r: 1, g: 0.16, b: 0.14, a: 0.9}
+  defaultBlastRadius: 35
+  bombLinearDamping: 0.01
+  trajectorySteps: 32
+  stepDeltaTime: 0.45
+  fadeSpeed: 8
 --- !u!1 &1257702458
 GameObject:
   m_ObjectHideFlags: 0
@@ -17791,6 +18629,7 @@ GameObject:
   - component: {fileID: 1395155745}
   - component: {fileID: 1395155746}
   - component: {fileID: 1395155747}
+  - component: {fileID: 1395155748}
   m_Layer: 0
   m_Name: Drone_02
   m_TagString: Untagged
@@ -17808,7 +18647,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: -350, y: 320, z: 1800}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 2.5, y: 2.5, z: 2.5}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 322969656}
@@ -17855,6 +18694,21 @@ MonoBehaviour:
   lineLength: 1400
   damageReceiver: {fileID: 1395155746}
   heatSource: {fileID: 557105922}
+--- !u!114 &1395155748
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1395155744}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc8a3532f5985f847ba8f7d20cf5b8f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.RadarTarget
+  radarCrossSection: 1
+  sourceRigidbody: {fileID: 0}
+  damageReceiver: {fileID: 0}
 --- !u!1 &1396309077
 GameObject:
   m_ObjectHideFlags: 0
@@ -19012,6 +19866,7 @@ MonoBehaviour:
   loadoutData: {fileID: 11400000, guid: 6d965230e0edf8c43bbbb31aab0009d5, type: 2}
   fallbackOrdnancePrefab: {fileID: 6087951022503411001, guid: 58de7fa2b977e2d42a7b7d7607d29021, type: 3}
   defaultMissileData: {fileID: 11400000, guid: 3e32e8aa09fc2fb4d99e0d746377d3e1, type: 2}
+  defaultRocketData: {fileID: 11400000, guid: 5f5050228c59a0a4a96e874bd9d85c68, type: 2}
   hardpointIndex: 4
   autoDetectIndexFromName: 1
 --- !u!1 &1463261202
@@ -19826,6 +20681,7 @@ GameObject:
   - component: {fileID: 1529431323}
   - component: {fileID: 1529431324}
   - component: {fileID: 1529431325}
+  - component: {fileID: 1529431326}
   m_Layer: 0
   m_Name: Drone_03
   m_TagString: Untagged
@@ -19843,7 +20699,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 450, y: 220, z: 2100}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 2.5, y: 2.5, z: 2.5}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1425457527}
@@ -19890,6 +20746,21 @@ MonoBehaviour:
   lineLength: 500
   damageReceiver: {fileID: 1529431324}
   heatSource: {fileID: 1954417609}
+--- !u!114 &1529431326
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1529431322}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc8a3532f5985f847ba8f7d20cf5b8f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.RadarTarget
+  radarCrossSection: 1
+  sourceRigidbody: {fileID: 0}
+  damageReceiver: {fileID: 0}
 --- !u!1 &1536573804
 GameObject:
   m_ObjectHideFlags: 0
@@ -20574,6 +21445,8 @@ GameObject:
   - component: {fileID: 1603121130}
   - component: {fileID: 1603121131}
   - component: {fileID: 1603121132}
+  - component: {fileID: 1603121134}
+  - component: {fileID: 1603121133}
   m_Layer: 0
   m_Name: Drone_01
   m_TagString: Untagged
@@ -20591,7 +21464,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 260, z: 1400}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 2.5, y: 2.5, z: 2.5}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2144225025}
@@ -20638,6 +21511,35 @@ MonoBehaviour:
   lineLength: 420
   damageReceiver: {fileID: 1603121131}
   heatSource: {fileID: 214362539}
+--- !u!114 &1603121133
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1603121129}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f24d12e4f182e0d46acb3cf0d2d0f8b6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.RadarThreatEmitter
+  lockRange: 9000
+  emitterEnabled: 1
+--- !u!114 &1603121134
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1603121129}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc8a3532f5985f847ba8f7d20cf5b8f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.RadarTarget
+  radarCrossSection: 1
+  sourceRigidbody: {fileID: 0}
+  damageReceiver: {fileID: 0}
 --- !u!1 &1617978820
 GameObject:
   m_ObjectHideFlags: 0
@@ -21178,6 +22080,7 @@ MonoBehaviour:
   loadoutData: {fileID: 11400000, guid: 6d965230e0edf8c43bbbb31aab0009d5, type: 2}
   fallbackOrdnancePrefab: {fileID: 6087951022503411001, guid: 58de7fa2b977e2d42a7b7d7607d29021, type: 3}
   defaultMissileData: {fileID: 11400000, guid: 3e32e8aa09fc2fb4d99e0d746377d3e1, type: 2}
+  defaultRocketData: {fileID: 11400000, guid: 5f5050228c59a0a4a96e874bd9d85c68, type: 2}
   hardpointIndex: 0
   autoDetectIndexFromName: 1
 --- !u!1 &1645223665
@@ -22593,6 +23496,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1763166314}
   - component: {fileID: 1763166313}
+  - component: {fileID: 1763166315}
   m_Layer: 0
   m_Name: JetCameraController
   m_TagString: Untagged
@@ -22635,6 +23539,21 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1763166315
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1763166312}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0d5a25abaa55335489c999cc5ff9a130, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Camera.TargetingCameraController
+  cameraData: {fileID: 11400000, guid: 7ce8aa859d331be4292776669de11d5a, type: 2}
+  inputActions: {fileID: -944628639613478452, guid: cbdfdbc2ee10e4042a33c0c53285c9c4, type: 3}
+  activePriority: 30
 --- !u!1 &1773847697
 GameObject:
   m_ObjectHideFlags: 0
@@ -24667,6 +25586,7 @@ MonoBehaviour:
   loadoutData: {fileID: 11400000, guid: 6d965230e0edf8c43bbbb31aab0009d5, type: 2}
   fallbackOrdnancePrefab: {fileID: 6087951022503411001, guid: 58de7fa2b977e2d42a7b7d7607d29021, type: 3}
   defaultMissileData: {fileID: 11400000, guid: 3e32e8aa09fc2fb4d99e0d746377d3e1, type: 2}
+  defaultRocketData: {fileID: 11400000, guid: 5f5050228c59a0a4a96e874bd9d85c68, type: 2}
   hardpointIndex: 3
   autoDetectIndexFromName: 1
 --- !u!1 &1933702448
@@ -25244,6 +26164,170 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1955557647}
   m_CullTransparentMesh: 1
+--- !u!1 &1971161194
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1971161201}
+  - component: {fileID: 1971161200}
+  - component: {fileID: 1971161199}
+  - component: {fileID: 1971161198}
+  - component: {fileID: 1971161197}
+  - component: {fileID: 1971161196}
+  - component: {fileID: 1971161195}
+  m_Layer: 0
+  m_Name: GroundTarget_Crate
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1971161195
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1971161194}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc8a3532f5985f847ba8f7d20cf5b8f7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.RadarTarget
+  radarCrossSection: 0.8
+  sourceRigidbody: {fileID: 0}
+  damageReceiver: {fileID: 0}
+--- !u!114 &1971161196
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1971161194}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 817deb2f028aa0e458831a26888aa9d4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.HeatSource
+  heatValue: 35
+  isFlare: 0
+  sourceRigidbody: {fileID: 0}
+  damageReceiver: {fileID: 0}
+--- !u!114 &1971161197
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1971161194}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04cd56dd848a04245aefb9b6f7dae44a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.GroundTarget
+  maxHealth: 80
+  lockable: 1
+  heatSignature: 35
+  radarCrossSection: 0.8
+  intactColor: {r: 0.82, g: 0.62, b: 0.22, a: 1}
+  destroyedColor: {r: 0.18, g: 0.18, b: 0.19, a: 1}
+--- !u!23 &1971161198
+MeshRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1971161194}
+  m_Enabled: 1
+  m_CastShadows: 1
+  m_ReceiveShadows: 1
+  m_DynamicOccludee: 1
+  m_StaticShadowCaster: 0
+  m_MotionVectors: 1
+  m_LightProbeUsage: 1
+  m_ReflectionProbeUsage: 1
+  m_RayTracingMode: 2
+  m_RayTraceProcedural: 0
+  m_RayTracingAccelStructBuildFlagsOverride: 0
+  m_RayTracingAccelStructBuildFlags: 1
+  m_SmallMeshCulling: 1
+  m_ForceMeshLod: -1
+  m_MeshLodSelectionBias: 0
+  m_RenderingLayerMask: 1
+  m_RendererPriority: 0
+  m_Materials:
+  - {fileID: 2100000, guid: 3b4d24fb3ff348642a5365acf3e27dd2, type: 2}
+  m_StaticBatchInfo:
+    firstSubMesh: 0
+    subMeshCount: 0
+  m_StaticBatchRoot: {fileID: 0}
+  m_ProbeAnchor: {fileID: 0}
+  m_LightProbeVolumeOverride: {fileID: 0}
+  m_ScaleInLightmap: 1
+  m_ReceiveGI: 1
+  m_PreserveUVs: 1
+  m_IgnoreNormalsForChartDetection: 0
+  m_ImportantGI: 0
+  m_StitchLightmapSeams: 1
+  m_SelectedEditorRenderState: 3
+  m_MinimumChartSize: 4
+  m_AutoUVMaxDistance: 0.5
+  m_AutoUVMaxAngle: 89
+  m_LightmapParameters: {fileID: 0}
+  m_GlobalIlluminationMeshLod: 0
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_MaskInteraction: 0
+  m_AdditionalVertexStreams: {fileID: 0}
+--- !u!65 &1971161199
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1971161194}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!33 &1971161200
+MeshFilter:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1971161194}
+  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!4 &1971161201
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1971161194}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -38, y: 2.0073242, z: 260}
+  m_LocalScale: {x: 4, y: 4, z: 4}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1977692800
 GameObject:
   m_ObjectHideFlags: 0
@@ -25363,6 +26447,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.GroundTarget
   maxHealth: 100
+  lockable: 1
+  heatSignature: 85
+  radarCrossSection: 1.4
   intactColor: {r: 0.85, g: 0.35, b: 0.15, a: 1}
   destroyedColor: {r: 0.18, g: 0.18, b: 0.19, a: 1}
 --- !u!23 &1985341838
@@ -26734,6 +27821,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.GroundTarget
   maxHealth: 100
+  lockable: 1
+  heatSignature: 85
+  radarCrossSection: 1.4
   intactColor: {r: 0.85, g: 0.35, b: 0.15, a: 1}
   destroyedColor: {r: 0.18, g: 0.18, b: 0.19, a: 1}
 --- !u!23 &2090566922
@@ -27172,3 +28262,7 @@ SceneRoots:
   - {fileID: 699906920}
   - {fileID: 2016759211}
   - {fileID: 1487738769}
+  - {fileID: 730257890}
+  - {fileID: 933111889}
+  - {fileID: 1971161201}
+  - {fileID: 735976063}

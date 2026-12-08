@@ -43,11 +43,14 @@ namespace JetCombat.VFX
         private static void SetLifetime(ParticleSystem[] systems, float lifetime)
         {
             if (systems == null) return;
+            float clamped = Mathf.Clamp(lifetime, 0.15f, 0.4f);
             for (int i = 0; i < systems.Length; i++)
             {
                 if (systems[i] == null) continue;
                 var main = systems[i].main;
-                main.startLifetime = lifetime;
+                main.simulationSpace = ParticleSystemSimulationSpace.Local;
+                main.startLifetime = clamped;
+                main.startSpeed = new ParticleSystem.MinMaxCurve(0.2f, 0.8f);
             }
         }
 
@@ -102,7 +105,8 @@ namespace JetCombat.VFX
             float loadFactor = Mathf.Max(gFactor, aoaFactor);
             float targetIntensity = Mathf.Clamp01(speedFactor * loadFactor * effectsData.humidity * altFactor);
 
-            currentIntensity = Mathf.MoveTowards(currentIntensity, targetIntensity, Time.deltaTime * 4f);
+            float fadeRate = targetIntensity < currentIntensity ? 5f : 4f;
+            currentIntensity = Mathf.MoveTowards(currentIntensity, targetIntensity, Time.deltaTime * fadeRate);
             if (Mathf.Abs(currentIntensity - lastAppliedIntensity) > 0.01f)
             {
                 lastAppliedIntensity = currentIntensity;
@@ -122,17 +126,11 @@ namespace JetCombat.VFX
         {
             if (wingtipTrails == null) return;
 
-            float alpha = intensity * effectsData.maxWingtipAlpha;
-            Color startCol = new Color(0.95f, 0.98f, 1f, alpha);
-            Color endCol = new Color(0.95f, 0.98f, 1f, 0f);
-
             for (int i = 0; i < wingtipTrails.Length; i++)
             {
                 TrailRenderer tr = wingtipTrails[i];
                 if (tr == null) continue;
-                tr.emitting = intensity > 0.04f;
-                tr.startColor = startCol;
-                tr.endColor = endCol;
+                if (tr.emitting) tr.emitting = false;
             }
         }
 

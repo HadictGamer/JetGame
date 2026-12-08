@@ -22,4 +22,5 @@
 - External camera merges follow and RMB orbit with scroll-wheel FOV/distance zoom; LMB fires primary gun, Space fires secondary weapon.
 - Hardpoints 01-08 (odd right, even left) and Muzzle cannon load from ScriptableObjects with pooled projectiles.
 - IR seeker, PN-guided missiles, flares (X key), and target drones read from MissileData and FlareData ScriptableObjects with pooled projectiles.
+- Heat-seeking missile (`MissileSeeker`, 60 deg track) and Radar missile (`RadarSeeker`, 70 deg track, mid-course/active PN), chaff (`ChaffData`, B key), RWR warning HUD, and rocket pod salvos (`RocketData`) are ScriptableObject-driven and pooled with zero per-frame allocation; lock toggle (`L`), weapon type (`F`), seeker mode (`H`).
 - Update CONTROLS.md whenever any input changes; keep it a short Key | What it does cheat sheet (max 5 words per action, no notes).

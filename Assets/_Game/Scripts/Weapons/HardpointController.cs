@@ -7,24 +7,32 @@ namespace JetCombat.Weapons
     /// Attached to each Hardpoint_01..Hardpoint_08 transform.
     /// Mounts 1 weapon mesh/projectile on the pylon once in Awake; when fired, that exact
     /// mounted mesh unparents in the same pose and becomes the live projectile.
+    /// For RocketPod slots, mounts a placeholder pod mesh and fires pooled unguided rocket salvos.
     /// </summary>
     public class HardpointController : MonoBehaviour
     {
         [SerializeField] private WeaponLoadoutData loadoutData;
         [SerializeField] private GameObject fallbackOrdnancePrefab;
         [SerializeField] private MissileData defaultMissileData;
+        [SerializeField] private RocketData defaultRocketData;
         [SerializeField, Range(0, 7)] private int hardpointIndex;
         [SerializeField] private bool autoDetectIndexFromName = true;
 
         private OrdnanceProjectile mountedProjectile;
+        private OrdnanceProjectile[] rocketPool;
+        private int rocketPoolCursor;
+        private GameObject rocketPodVisual;
         private GameObject explosionVisual;
         private Collider[] jetColliders;
+        private Rigidbody jetRigidbody;
         private DamageReceiver damageReceiver;
         private Material runtimeMat;
 
         private Vector3 mountedLocalPos;
         private Vector3 mountedLocalScale;
         private int remainingOrdnance;
+        private int salvoPending;
+        private float salvoTimer;
 
         public WeaponLoadoutData LoadoutData => loadoutData;
         public int HardpointIndex => hardpointIndex;
@@ -45,24 +53,43 @@ namespace JetCombat.Weapons
             }
         }
 
+        public RocketData SlotRocketData
+        {
+            get
+            {
+                if (loadoutData != null)
+                {
+                    var slot = loadoutData.GetSlot(hardpointIndex);
+                    if (slot.rocketData != null) return slot.rocketData;
+                }
+                return defaultRocketData;
+            }
+        }
+
         public bool IsSecondaryWeapon =>
-            WeaponType == HardpointWeaponType.MissileShortRange ||
-            WeaponType == HardpointWeaponType.MissileLongRange ||
+            WeaponType == HardpointWeaponType.HeatSeekingMissile ||
+            WeaponType == HardpointWeaponType.RadarMissile ||
             WeaponType == HardpointWeaponType.MissilePlaceholder ||
             WeaponType == HardpointWeaponType.RocketPod ||
             WeaponType == HardpointWeaponType.Bomb;
 
         public bool IsHeatSeekingMissile =>
-            WeaponType == HardpointWeaponType.MissileShortRange ||
-            WeaponType == HardpointWeaponType.MissileLongRange ||
-            WeaponType == HardpointWeaponType.MissilePlaceholder;
+            (WeaponType == HardpointWeaponType.HeatSeekingMissile || WeaponType == HardpointWeaponType.MissilePlaceholder) &&
+            (SlotMissileData == null || SlotMissileData.guidanceMode == MissileGuidanceMode.Infrared);
+
+        public bool IsRadarGuidedMissile =>
+            WeaponType == HardpointWeaponType.RadarMissile ||
+            (SlotMissileData != null && SlotMissileData.guidanceMode == MissileGuidanceMode.Radar);
 
         public int RemainingOrdnance => remainingOrdnance;
-        public bool CanFireSecondary => IsSecondaryWeapon && remainingOrdnance > 0 && mountedProjectile != null;
+        public bool CanFireSecondary =>
+            IsSecondaryWeapon && remainingOrdnance > 0 &&
+            (WeaponType == HardpointWeaponType.RocketPod ? rocketPool != null && salvoPending == 0 : mountedProjectile != null);
 
         private void Awake()
         {
             damageReceiver = GetComponentInParent<DamageReceiver>();
+            jetRigidbody = GetComponentInParent<Rigidbody>();
             if (autoDetectIndexFromName)
             {
                 hardpointIndex = ParseIndexFromName(name, hardpointIndex);
@@ -84,6 +111,23 @@ namespace JetCombat.Weapons
             if (damageReceiver != null) damageReceiver.OnPartsReset -= ResetOrdnance;
         }
 
+        private void FixedUpdate()
+        {
+            if (salvoPending <= 0 || rocketPool == null) return;
+
+            salvoTimer -= Time.fixedDeltaTime;
+            if (salvoTimer <= 0f)
+            {
+                FireSingleRocketFromPod();
+                salvoPending--;
+                if (salvoPending > 0)
+                {
+                    RocketData rd = SlotRocketData;
+                    salvoTimer = rd != null ? rd.salvoInterval : 0.06f;
+                }
+            }
+        }
+
         private static int ParseIndexFromName(string objName, int fallback)
         {
             if (string.IsNullOrEmpty(objName) || objName.Length < 2) return fallback;
@@ -102,9 +146,16 @@ namespace JetCombat.Weapons
                 return;
             }
 
+            jetColliders = transform.root != null ? transform.root.GetComponentsInChildren<Collider>(true) : null;
             float scaleMult = Mathf.Clamp(loadoutData.projectileScaleMultiplier, 1f, 4f);
-            GameObject prefab = slot.placeholderPrefab != null ? slot.placeholderPrefab : fallbackOrdnancePrefab;
 
+            if (slot.weaponType == HardpointWeaponType.RocketPod)
+            {
+                BuildRocketPod(slot, scaleMult);
+                return;
+            }
+
+            GameObject prefab = slot.placeholderPrefab != null ? slot.placeholderPrefab : fallbackOrdnancePrefab;
             GameObject weaponGo;
             if (prefab != null)
             {
@@ -134,26 +185,131 @@ namespace JetCombat.Weapons
             explosionVisual.SetActive(false);
             proj.SetExplosionVisual(explosionVisual);
 
-            jetColliders = transform.root != null ? transform.root.GetComponentsInChildren<Collider>(true) : null;
             proj.MountOnPylon(transform, mountedLocalPos, Quaternion.identity, mountedLocalScale);
 
             mountedProjectile = proj;
             remainingOrdnance = 1;
         }
 
-        public bool TryFireOrdnance(Vector3 inheritedVelocity, HeatSource lockedTarget = null)
+        private void BuildRocketPod(HardpointSlotConfig slot, float scaleMult)
+        {
+            mountedLocalPos = new Vector3(0f, -0.22f, 0f);
+            mountedLocalScale = new Vector3(0.32f, 0.95f, 0.32f);
+
+            rocketPodVisual = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            rocketPodVisual.name = $"WP_{hardpointIndex + 1:00}_RocketPod";
+            Destroy(rocketPodVisual.GetComponent<Collider>());
+            rocketPodVisual.transform.SetParent(transform, false);
+            rocketPodVisual.transform.localPosition = mountedLocalPos;
+            rocketPodVisual.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            rocketPodVisual.transform.localScale = mountedLocalScale;
+            rocketPodVisual.GetComponent<MeshRenderer>().sharedMaterial = runtimeMat;
+
+            RocketData rd = SlotRocketData;
+            int salvoCount = rd != null ? Mathf.Clamp(rd.salvoCount, 4, 8) : 6;
+            int poolSize = rd != null ? Mathf.Max(salvoCount, rd.poolSizePerPod) : 8;
+            rocketPool = new OrdnanceProjectile[poolSize];
+
+            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default");
+            Material expMat = new Material(unlit) { name = "Runtime_RocketExp_URP", color = new Color(1f, 0.55f, 0.12f, 0.85f) };
+
+            GameObject poolRoot = new GameObject($"{name}_RocketPool");
+            for (int i = 0; i < poolSize; i++)
+            {
+                GameObject rGo = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                rGo.name = $"Rocket_{hardpointIndex + 1:00}_{i}";
+                rGo.transform.SetParent(poolRoot.transform, false);
+                rGo.transform.localScale = new Vector3(0.14f, 0.55f, 0.14f) * (scaleMult * 0.7f);
+                rGo.GetComponent<MeshRenderer>().sharedMaterial = runtimeMat;
+                var rb = rGo.AddComponent<Rigidbody>();
+                rb.mass = 8f;
+
+                var exp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                exp.name = $"{rGo.name}_Exp";
+                Destroy(exp.GetComponent<Collider>());
+                exp.GetComponent<MeshRenderer>().sharedMaterial = expMat;
+                exp.SetActive(false);
+
+                OrdnanceProjectile proj = rGo.AddComponent<OrdnanceProjectile>();
+                proj.EnsureTrailSystems(true, false);
+                proj.SetExplosionVisual(exp);
+                rGo.SetActive(false);
+                rocketPool[i] = proj;
+            }
+
+            remainingOrdnance = salvoCount;
+        }
+
+        public bool TryFireOrdnance(
+            Vector3 inheritedVelocity,
+            HeatSource lockedIrTarget = null,
+            RadarTarget lockedRadarTarget = null,
+            RadarSeeker radarSeeker = null)
         {
             if (!CanFireSecondary) return false;
 
+            if (WeaponType == HardpointWeaponType.RocketPod)
+            {
+                RocketData rd = SlotRocketData;
+                int count = rd != null ? Mathf.Clamp(rd.salvoCount, 4, 8) : 6;
+                int toFire = Mathf.Min(remainingOrdnance, count);
+                if (toFire <= 0) return false;
+
+                FireSingleRocketFromPod();
+                salvoPending = toFire - 1;
+                salvoTimer = rd != null ? rd.salvoInterval : 0.06f;
+                return true;
+            }
+
             remainingOrdnance = 0;
             bool isBomb = WeaponType == HardpointWeaponType.Bomb;
-            HeatSource target = IsHeatSeekingMissile ? lockedTarget : null;
-            mountedProjectile.Launch(inheritedVelocity, jetColliders, SlotMissileData, target, isBomb);
+            HeatSource irTarget = IsHeatSeekingMissile ? lockedIrTarget : null;
+            RadarTarget radTarget = IsRadarGuidedMissile ? lockedRadarTarget : null;
+            RadarSeeker datalink = IsRadarGuidedMissile ? radarSeeker : null;
+            mountedProjectile.Launch(inheritedVelocity, jetColliders, SlotMissileData, irTarget, isBomb, radTarget, datalink);
             return true;
+        }
+
+        private void FireSingleRocketFromPod()
+        {
+            if (rocketPool == null || remainingOrdnance <= 0) return;
+            remainingOrdnance--;
+
+            RocketData rd = SlotRocketData;
+            float spread = rd != null ? rd.spreadAngleDeg : 1.8f;
+            float yawOff = Random.Range(-spread, spread);
+            float pitchOff = Random.Range(-spread, spread);
+            Quaternion rot = transform.rotation * Quaternion.Euler(pitchOff, yawOff, 0f);
+            Vector3 spawnPos = transform.position + transform.TransformDirection(mountedLocalPos) + transform.forward * 1.1f;
+            Vector3 jetVel = jetRigidbody != null ? jetRigidbody.linearVelocity : Vector3.zero;
+
+            OrdnanceProjectile proj = rocketPool[rocketPoolCursor];
+            rocketPoolCursor = (rocketPoolCursor + 1) % rocketPool.Length;
+            if (proj != null)
+            {
+                proj.LaunchRocket(spawnPos, rot, jetVel, jetColliders, rd);
+            }
         }
 
         public void ResetOrdnance()
         {
+            salvoPending = 0;
+            salvoTimer = 0f;
+
+            if (WeaponType == HardpointWeaponType.RocketPod)
+            {
+                RocketData rd = SlotRocketData;
+                remainingOrdnance = rd != null ? Mathf.Clamp(rd.salvoCount, 4, 8) : 6;
+                if (rocketPool != null)
+                {
+                    for (int i = 0; i < rocketPool.Length; i++)
+                    {
+                        if (rocketPool[i] != null) rocketPool[i].gameObject.SetActive(false);
+                    }
+                }
+                return;
+            }
+
             if (mountedProjectile == null) return;
             mountedProjectile.MountOnPylon(transform, mountedLocalPos, Quaternion.identity, mountedLocalScale);
             remainingOrdnance = IsSecondaryWeapon ? 1 : 0;

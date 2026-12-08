@@ -28,5 +28,14 @@ MonoBehaviour:
   minOrbitDistance: 8
   zoomStepPerNotch: 0.15
   zoomSmoothSpeed: 24
+  targetingLocalOffset: {x: 0, y: 1, z: 15.400001}
+  targetingBaseFov: 65
+  targetingZoomMinFov: 42
+  targetingZoomMaxFov: 70
+  targetingZoomStepPerNotch: 0.2
+  targetingZoomSmoothSpeed: 14
+  targetingRotationSmoothSpeed: 18
+  targetingNearClip: 0.3
+  targetingHideOwnJetRenderers: 1
   lowAltitudeThreshold: 50
   lowAltitudeMinAirspeed: 25

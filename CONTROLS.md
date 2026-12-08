@@ -30,7 +30,7 @@
 | Key | What it does |
 |---|---|
 | `V` | Switch external and cockpit |
-| `Right Mouse` | Hold to orbit camera |
+| `Right Mouse` | Hold orbit, click unlock |
 | `Scroll Wheel` | Zoom camera in and out |
 
 ## Weapons
@@ -38,8 +38,12 @@
 |---|---|
 | `Left Mouse` | Fire primary gun |
 | `Space` | Fire secondary weapon |
-| `F` | Cycle secondary weapon |
+| `F` | Cycle secondary weapon type |
+| `H` | Toggle Heat or Radar seeker |
+| `L` | Toggle target lock |
+| `Y` | Toggle manual lock camera |
 | `X` | Deploy countermeasure flare |
+| `B` | Deploy countermeasure chaff |
 
 ## Menus
 | Key | What it does |
