@@ -9,15 +9,13 @@ namespace JetCombat.Camera
 {
     public enum CameraMode
     {
-        Chase = 0,
-        Cockpit = 1,
-        FreeLook = 2
+        External = 0,
+        Cockpit = 1
     }
 
     /// <summary>
-    /// Drives Chase, Cockpit, and Free Look cameras via a CameraPivot that copies the jet's
-    /// interpolated transform position exactly every frame in LateUpdate (zero position damping).
-    /// Only rotation is smoothed using exponential Slerp with Time.deltaTime.
+    /// Drives unified External (smooth follow + RMB orbit + scroll zoom) and Cockpit cameras via a CameraPivot
+    /// that copies the jet's interpolated transform position exactly every frame in LateUpdate (zero position damping).
     /// </summary>
     [DefaultExecutionOrder(-50)]
     public class JetCameraController : MonoBehaviour
@@ -35,20 +33,26 @@ namespace JetCombat.Camera
         private Transform cockpitAnchor;
         private PlayerJetInput playerInput;
         private InputAction lookAction;
+        private InputAction orbitAction;
+        private InputAction zoomAction;
 
-        private CameraMode currentMode = CameraMode.Chase;
+        private CameraMode currentMode = CameraMode.External;
         private float currentChaseFov;
+        private float targetZoom01;
+        private float currentZoom01;
         private Quaternion smoothedChaseRotation = Quaternion.identity;
-        private Quaternion smoothedFreeRotation = Quaternion.identity;
-        private float freeYaw;
-        private float freePitch = 15f;
+        private Quaternion smoothedOrbitRotation = Quaternion.identity;
+        private float orbitYawOffset;
+        private float orbitPitchOffset;
+        private bool isOrbiting;
         private bool cameraSmoothingEnabled = true;
         private float shakeTimer;
         private float shakeDuration;
         private float shakeIntensity;
 
         public CameraMode CurrentMode => currentMode;
-        public bool IsFreeLookActive => currentMode == CameraMode.FreeLook;
+        public bool IsOrbitActive => currentMode == CameraMode.External && isOrbiting;
+        public float CurrentZoom01 => currentZoom01;
         public bool CameraSmoothingEnabled => cameraSmoothingEnabled;
 
         private void Awake()
@@ -57,7 +61,12 @@ namespace JetCombat.Camera
             if (inputActions != null)
             {
                 var flightMap = inputActions.FindActionMap("Flight", false);
-                lookAction = flightMap != null ? flightMap.FindAction("Look", false) : null;
+                if (flightMap != null)
+                {
+                    lookAction = flightMap.FindAction("Look", false);
+                    orbitAction = flightMap.FindAction("OrbitCamera", false);
+                    zoomAction = flightMap.FindAction("Zoom", false);
+                }
             }
         }
 
@@ -66,7 +75,9 @@ namespace JetCombat.Camera
             if (playerInput != null)
             {
                 playerInput.OnCameraToggleRequested -= CycleCamera;
+                playerInput.SetSuppressMouseAim(false);
             }
+            isOrbiting = false;
         }
 
         public void Bind(FlightController jet, Transform anchor, PlayerJetInput input)
@@ -74,6 +85,7 @@ namespace JetCombat.Camera
             if (playerInput != null)
             {
                 playerInput.OnCameraToggleRequested -= CycleCamera;
+                playerInput.SetSuppressMouseAim(false);
             }
 
             flightController = jet;
@@ -88,10 +100,10 @@ namespace JetCombat.Camera
             if (flightController != null)
             {
                 smoothedChaseRotation = flightController.transform.rotation;
-                Vector3 euler = flightController.transform.eulerAngles;
-                freeYaw = euler.y;
-                freePitch = 15f;
-                smoothedFreeRotation = Quaternion.Euler(freePitch, freeYaw, 0f);
+                smoothedOrbitRotation = Quaternion.identity;
+                orbitYawOffset = 0f;
+                orbitPitchOffset = 0f;
+                isOrbiting = false;
             }
 
             ApplyCameraMode();
@@ -119,19 +131,23 @@ namespace JetCombat.Camera
             // Copy jet's interpolated transform position exactly with zero position damping.
             cameraPivot.position = flightController.transform.position;
 
-            switch (currentMode)
+            UpdateZoomState();
+
+            if (currentMode == CameraMode.External)
             {
-                case CameraMode.Chase:
-                    UpdateChaseCamera();
-                    UpdateChaseFov();
-                    break;
-                case CameraMode.Cockpit:
-                    UpdateCockpitCamera();
-                    break;
-                case CameraMode.FreeLook:
-                    UpdateFreeLookCamera();
-                    break;
+                UpdateExternalCamera();
+                UpdateExternalFov();
             }
+            else
+            {
+                if (isOrbiting)
+                {
+                    isOrbiting = false;
+                    if (playerInput != null) playerInput.SetSuppressMouseAim(false);
+                }
+                UpdateCockpitCamera();
+            }
+
             FrameSpikeLogger.End(SpikeSystemId.Camera, tCam);
         }
 
@@ -157,23 +173,82 @@ namespace JetCombat.Camera
             return Random.insideUnitSphere * (shakeIntensity * falloff);
         }
 
-        private void UpdateChaseCamera()
+        private void UpdateZoomState()
+        {
+            if (cameraData == null) return;
+
+            if (zoomAction != null)
+            {
+                float scroll = zoomAction.ReadValue<float>();
+                if (Mathf.Abs(scroll) > 0.01f)
+                {
+                    float notches = Mathf.Abs(scroll) >= 20f ? (scroll / 120f) : scroll;
+                    targetZoom01 = Mathf.Clamp01(targetZoom01 + notches * cameraData.zoomStepPerNotch);
+                }
+            }
+
+            float zoomT = 1f - Mathf.Exp(-cameraData.zoomSmoothSpeed * Time.deltaTime);
+            currentZoom01 = Mathf.Lerp(currentZoom01, targetZoom01, zoomT);
+        }
+
+        private void UpdateExternalCamera()
         {
             if (chaseCamera == null || cameraData == null) return;
 
+            float dt = Time.deltaTime;
+            bool orbitHeld = orbitAction != null && orbitAction.IsPressed();
+            if (orbitHeld != isOrbiting)
+            {
+                isOrbiting = orbitHeld;
+                if (playerInput != null)
+                {
+                    playerInput.SetSuppressMouseAim(isOrbiting);
+                }
+            }
+
+            if (isOrbiting)
+            {
+                if (lookAction != null)
+                {
+                    Vector2 lookDelta = lookAction.ReadValue<Vector2>();
+                    orbitYawOffset += lookDelta.x * cameraData.orbitSensitivity;
+                    orbitPitchOffset = Mathf.Clamp(
+                        orbitPitchOffset - lookDelta.y * cameraData.orbitSensitivity,
+                        -cameraData.orbitMaxPitch,
+                        cameraData.orbitMaxPitch);
+                }
+            }
+            else
+            {
+                float returnDecay = Mathf.Exp(-cameraData.orbitReturnSpeed * dt);
+                orbitYawOffset *= returnDecay;
+                orbitPitchOffset *= returnDecay;
+                if (Mathf.Abs(orbitYawOffset) < 0.01f) orbitYawOffset = 0f;
+                if (Mathf.Abs(orbitPitchOffset) < 0.01f) orbitPitchOffset = 0f;
+            }
+
             if (cameraSmoothingEnabled)
             {
-                float t = 1f - Mathf.Exp(-cameraData.chaseRotationSmoothSpeed * Time.deltaTime);
-                smoothedChaseRotation = Quaternion.Slerp(smoothedChaseRotation, flightController.transform.rotation, t);
+                float followT = 1f - Mathf.Exp(-cameraData.chaseRotationSmoothSpeed * dt);
+                smoothedChaseRotation = Quaternion.Slerp(smoothedChaseRotation, flightController.transform.rotation, followT);
+
+                float orbitT = 1f - Mathf.Exp(-(isOrbiting ? cameraData.orbitRotationSmoothSpeed : cameraData.orbitReturnSpeed) * dt);
+                Quaternion targetOrbit = Quaternion.Euler(orbitPitchOffset, orbitYawOffset, 0f);
+                smoothedOrbitRotation = Quaternion.Slerp(smoothedOrbitRotation, targetOrbit, orbitT);
             }
             else
             {
                 smoothedChaseRotation = flightController.transform.rotation;
+                smoothedOrbitRotation = Quaternion.Euler(orbitPitchOffset, orbitYawOffset, 0f);
             }
 
-            Vector3 localOffset = cameraData.chaseLocalOffset;
-            Vector3 worldPos = cameraPivot.position + smoothedChaseRotation * localOffset + GetShakeOffset();
-            Quaternion worldRot = smoothedChaseRotation * Quaternion.Euler(cameraData.chasePitchOffsetDeg, 0f, 0f);
+            Quaternion combinedRot = smoothedChaseRotation * smoothedOrbitRotation;
+            float baseDist = cameraData.chaseLocalOffset.magnitude;
+            Vector3 offsetDir = baseDist > 0.001f ? (cameraData.chaseLocalOffset / baseDist) : new Vector3(0f, 0.25f, -1f).normalized;
+            float orbitDist = Mathf.Max(cameraData.minOrbitDistance, baseDist - currentZoom01 * cameraData.zoomDistancePullIn);
+
+            Vector3 worldPos = cameraPivot.position + combinedRot * (offsetDir * orbitDist) + GetShakeOffset();
+            Quaternion worldRot = combinedRot * Quaternion.Euler(cameraData.chasePitchOffsetDeg, 0f, 0f);
 
             chaseCamera.transform.SetPositionAndRotation(worldPos, worldRot);
         }
@@ -186,42 +261,17 @@ namespace JetCombat.Camera
             }
         }
 
-        private void UpdateFreeLookCamera()
-        {
-            if (freeLookCamera == null || cameraData == null) return;
-
-            if (lookAction != null)
-            {
-                Vector2 lookDelta = lookAction.ReadValue<Vector2>();
-                freeYaw += lookDelta.x * cameraData.freeLookSensitivity;
-                freePitch = Mathf.Clamp(
-                    freePitch - lookDelta.y * cameraData.freeLookSensitivity,
-                    -cameraData.freeLookMaxPitch,
-                    cameraData.freeLookMaxPitch);
-            }
-
-            Quaternion targetRot = Quaternion.Euler(freePitch, freeYaw, 0f);
-            if (cameraSmoothingEnabled)
-            {
-                float t = 1f - Mathf.Exp(-cameraData.freeLookRotationSmoothSpeed * Time.deltaTime);
-                smoothedFreeRotation = Quaternion.Slerp(smoothedFreeRotation, targetRot, t);
-            }
-            else
-            {
-                smoothedFreeRotation = targetRot;
-            }
-
-            Vector3 worldPos = cameraPivot.position - (smoothedFreeRotation * Vector3.forward) * cameraData.freeLookRadius + GetShakeOffset();
-            freeLookCamera.transform.SetPositionAndRotation(worldPos, smoothedFreeRotation);
-        }
-
-        private void UpdateChaseFov()
+        private void UpdateExternalFov()
         {
             if (chaseCamera == null || cameraData == null) return;
 
             float speedRatio = Mathf.Clamp01(flightController.Speed / cameraData.speedForMaxFov);
-            float targetFov = Mathf.Lerp(cameraData.chaseBaseFov, cameraData.chaseMaxFov, speedRatio);
-            float t = 1f - Mathf.Exp(-cameraData.fovSmoothSpeed * Time.deltaTime);
+            float baseFov = Mathf.Lerp(cameraData.chaseBaseFov, cameraData.chaseMaxFov, speedRatio);
+            float targetFov = Mathf.Lerp(baseFov, cameraData.zoomMinFov, currentZoom01);
+            float fovRate = currentZoom01 > 0.001f || targetZoom01 > 0.001f
+                ? Mathf.Max(cameraData.fovSmoothSpeed, cameraData.zoomSmoothSpeed)
+                : cameraData.fovSmoothSpeed;
+            float t = 1f - Mathf.Exp(-fovRate * Time.deltaTime);
             currentChaseFov = Mathf.Lerp(currentChaseFov, targetFov, t);
 
             var lens = chaseCamera.Lens;
@@ -231,13 +281,7 @@ namespace JetCombat.Camera
 
         public void CycleCamera()
         {
-            currentMode = (CameraMode)(((int)currentMode + 1) % 3);
-            if (currentMode == CameraMode.FreeLook && flightController != null)
-            {
-                freeYaw = flightController.transform.eulerAngles.y;
-                freePitch = 15f;
-                smoothedFreeRotation = Quaternion.Euler(freePitch, freeYaw, 0f);
-            }
+            currentMode = currentMode == CameraMode.External ? CameraMode.Cockpit : CameraMode.External;
             ApplyCameraMode();
         }
 
@@ -251,7 +295,7 @@ namespace JetCombat.Camera
         {
             if (chaseCamera != null)
             {
-                chaseCamera.Priority = currentMode == CameraMode.Chase ? activePriority : inactivePriority;
+                chaseCamera.Priority = currentMode == CameraMode.External ? activePriority : inactivePriority;
             }
 
             if (cockpitCamera != null)
@@ -261,12 +305,12 @@ namespace JetCombat.Camera
 
             if (freeLookCamera != null)
             {
-                freeLookCamera.Priority = currentMode == CameraMode.FreeLook ? activePriority : inactivePriority;
+                freeLookCamera.Priority = inactivePriority;
             }
 
             if (playerInput != null)
             {
-                playerInput.SetSuppressMouseAim(currentMode == CameraMode.FreeLook);
+                playerInput.SetSuppressMouseAim(currentMode == CameraMode.External && isOrbiting);
             }
         }
     }

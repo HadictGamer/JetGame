@@ -29,14 +29,16 @@
 ## Camera
 | Key | What it does |
 |---|---|
-| `V` | Cycle camera view |
-| `Mouse` | Orbit in free look |
+| `V` | Switch external and cockpit |
+| `Right Mouse` | Hold to orbit camera |
+| `Scroll Wheel` | Zoom camera in and out |
 
 ## Weapons
 | Key | What it does |
 |---|---|
-| `Space` | Fire primary weapon |
-| `F` | Launch missile |
+| `Left Mouse` | Fire primary gun |
+| `Space` | Fire secondary weapon |
+| `F` | Cycle secondary weapon |
 
 ## Menus
 | Key | What it does |

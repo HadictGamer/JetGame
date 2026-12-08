@@ -197,7 +197,7 @@ namespace JetCombat.UI
             if (mouseAimReticle == null || canvasRect == null || playerInput == null) return;
 
             bool show = playerInput.MouseAimEnabled &&
-                        (cameraController == null || !cameraController.IsFreeLookActive);
+                        (cameraController == null || !cameraController.IsOrbitActive);
 
             if (mouseAimReticle.gameObject.activeSelf != show)
             {

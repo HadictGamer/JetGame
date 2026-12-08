@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1d10ebcb1828394eaff9817e99d56fc, type: 3}
+  m_Name: DefaultWeaponLoadout
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.WeaponLoadoutData
+  hardpoints:
+  - hardpointName: Hardpoint_01
+    weaponType: 3
+    placeholderPrefab: {fileID: 3052798021652725250, guid: 35db10df68246434186f6ab6bb9cfae8, type: 3}
+  - hardpointName: Hardpoint_02
+    weaponType: 3
+    placeholderPrefab: {fileID: 3052798021652725250, guid: 35db10df68246434186f6ab6bb9cfae8, type: 3}
+  - hardpointName: Hardpoint_03
+    weaponType: 2
+    placeholderPrefab: {fileID: 120152068453045441, guid: 8761c45ac714a5d4dbf8fc701191036d, type: 3}
+  - hardpointName: Hardpoint_04
+    weaponType: 2
+    placeholderPrefab: {fileID: 120152068453045441, guid: 8761c45ac714a5d4dbf8fc701191036d, type: 3}
+  - hardpointName: Hardpoint_05
+    weaponType: 1
+    placeholderPrefab: {fileID: 1909512664989537265, guid: 6ab62c9c3fbca704589224cba3cb7836, type: 3}
+  - hardpointName: Hardpoint_06
+    weaponType: 1
+    placeholderPrefab: {fileID: 1909512664989537265, guid: 6ab62c9c3fbca704589224cba3cb7836, type: 3}
+  - hardpointName: Hardpoint_07
+    weaponType: 3
+    placeholderPrefab: {fileID: 3052798021652725250, guid: 35db10df68246434186f6ab6bb9cfae8, type: 3}
+  - hardpointName: Hardpoint_08
+    weaponType: 3
+    placeholderPrefab: {fileID: 3052798021652725250, guid: 35db10df68246434186f6ab6bb9cfae8, type: 3}

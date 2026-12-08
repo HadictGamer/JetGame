@@ -4,6 +4,7 @@ using JetCombat.Flight;
 using JetCombat.Settings;
 using JetCombat.UI;
 using JetCombat.VFX;
+using JetCombat.Weapons;
 using UnityEngine;
 
 namespace JetCombat.Input
@@ -20,6 +21,7 @@ namespace JetCombat.Input
         [SerializeField] private FighterHUDController hudController;
         [SerializeField] private DamageDebugController damageDebugController;
         [SerializeField] private DamageDebugHUD damageDebugHUD;
+        [SerializeField] private WeaponHUD weaponHUD;
         [SerializeField] private JetRespawnController respawnController;
         [SerializeField] private GraphicsSettingsManager graphicsSettingsManager;
         [SerializeField] private UnityEngine.Camera mainCamera;
@@ -30,6 +32,7 @@ namespace JetCombat.Input
 
         private FlightController boundJet;
         private SonicBoomController boundSonicBoom;
+        private CannonController boundCannon;
 
         private void Start()
         {
@@ -105,6 +108,17 @@ namespace JetCombat.Input
             if (damageDebugController != null) damageDebugController.Bind(dmgReceiver, mainCamera);
             if (damageDebugHUD != null) damageDebugHUD.Bind(dmgReceiver);
             if (respawnController != null) respawnController.Bind(jet, playerInput);
+
+            boundCannon = jet.GetComponent<CannonController>();
+            if (weaponHUD != null) weaponHUD.Bind(boundCannon, mainCamera);
+        }
+
+        private void Update()
+        {
+            if (boundCannon != null)
+            {
+                boundCannon.SetFiring(playerInput != null && playerInput.IsFireHeld);
+            }
         }
 
         public void UnbindJet()
@@ -114,12 +128,18 @@ namespace JetCombat.Input
                 boundSonicBoom.OnSonicBoom -= HandleSonicBoom;
                 boundSonicBoom = null;
             }
+            if (boundCannon != null)
+            {
+                boundCannon.SetFiring(false);
+                boundCannon = null;
+            }
             boundJet = null;
             if (playerInput != null) playerInput.Unbind();
             if (cameraController != null) cameraController.Unbind();
             if (hudController != null) hudController.Unbind();
             if (damageDebugController != null) damageDebugController.Unbind();
             if (damageDebugHUD != null) damageDebugHUD.Unbind();
+            if (weaponHUD != null) weaponHUD.Unbind();
             if (respawnController != null) respawnController.Unbind();
         }
 

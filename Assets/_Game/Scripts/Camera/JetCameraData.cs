@@ -19,11 +19,18 @@ namespace JetCombat.Camera
         [Min(10f)] public float speedForMaxFov = 220f;
         [Min(0.5f)] public float fovSmoothSpeed = 6f;
 
-        [Header("Free Look Camera (Fixed-Radius Sphere)")]
-        [Min(3f)] public float freeLookRadius = 18f;
-        [Min(0.01f)] public float freeLookSensitivity = 0.2f;
-        [Min(1f)] public float freeLookRotationSmoothSpeed = 16f;
-        [Range(10f, 89f)] public float freeLookMaxPitch = 80f;
+        [Header("External Orbit (Hold RMB)")]
+        [Min(0.01f)] public float orbitSensitivity = 0.2f;
+        [Min(1f)] public float orbitRotationSmoothSpeed = 16f;
+        [Min(0.5f)] public float orbitReturnSpeed = 5f;
+        [Range(10f, 89f)] public float orbitMaxPitch = 80f;
+
+        [Header("Scroll Zoom (War Thunder Style)")]
+        [Range(15f, 55f)] public float zoomMinFov = 25f;
+        [Range(0f, 8f)] public float zoomDistancePullIn = 2.5f;
+        [Min(4f)] public float minOrbitDistance = 8f;
+        [Range(0.02f, 0.5f)] public float zoomStepPerNotch = 0.15f;
+        [Min(1f)] public float zoomSmoothSpeed = 24f;
 
         [Header("HUD Warnings")]
         [Min(0f)] public float lowAltitudeThreshold = 50f;

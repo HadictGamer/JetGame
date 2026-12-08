@@ -19,4 +19,6 @@
 - Airbrake and drag chute values live in JetData; DragChute uses a pre-created child mesh with zero per-frame allocation.
 - Chute models and animations are replaced at the polish stage.
 - Damage art is replaced at polish.
+- External camera merges follow and RMB orbit with scroll-wheel FOV/distance zoom; LMB fires primary gun, Space fires secondary weapon.
+- Hardpoints 01-08 (odd right, even left) and Muzzle cannon load from ScriptableObjects with pooled projectiles.
 - Update CONTROLS.md whenever any input changes; keep it a short Key | What it does cheat sheet (max 5 words per action, no notes).

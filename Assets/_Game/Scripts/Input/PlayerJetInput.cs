@@ -1,5 +1,6 @@
 using System;
 using JetCombat.Flight;
+using JetCombat.Weapons;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -35,6 +36,7 @@ namespace JetCombat.Input
         private InputAction cameraAction;
         private InputAction fireAction;
         private InputAction missileAction;
+        private InputAction cycleSecondaryAction;
         private InputAction pointerPositionAction;
         private InputAction toggleMouseAimAction;
 
@@ -45,8 +47,12 @@ namespace JetCombat.Input
         private float smoothedPitch;
         private float smoothedRoll;
         private float smoothedYaw;
+        private HardpointController[] hardpoints = Array.Empty<HardpointController>();
+        private Rigidbody boundRb;
+        private int selectedSecondaryIndex = -1;
 
         public bool MouseAimEnabled => mouseAimEnabled;
+        public bool IsFireHeld => !inputBlocked && fireAction != null && fireAction.IsPressed();
         public Vector2 MouseAimScreenPosition => mouseAimController != null
             ? mouseAimController.AimScreenPosition
             : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
@@ -84,6 +90,7 @@ namespace JetCombat.Input
             cameraAction = flightMap.FindAction("Camera", true);
             fireAction = flightMap.FindAction("Fire", true);
             missileAction = flightMap.FindAction("Missile", true);
+            cycleSecondaryAction = flightMap.FindAction("CycleSecondary", false);
             pointerPositionAction = flightMap.FindAction("PointerPosition", false);
             toggleMouseAimAction = flightMap.FindAction("ToggleMouseAim", false);
         }
@@ -100,6 +107,7 @@ namespace JetCombat.Input
             cameraAction.performed += HandleCameraPerformed;
             fireAction.performed += HandleFirePerformed;
             missileAction.performed += HandleMissilePerformed;
+            if (cycleSecondaryAction != null) cycleSecondaryAction.performed += HandleCycleSecondaryPerformed;
             if (toggleMouseAimAction != null)
             {
                 toggleMouseAimAction.performed += HandleToggleMouseAim;
@@ -120,6 +128,7 @@ namespace JetCombat.Input
             cameraAction.performed -= HandleCameraPerformed;
             fireAction.performed -= HandleFirePerformed;
             missileAction.performed -= HandleMissilePerformed;
+            if (cycleSecondaryAction != null) cycleSecondaryAction.performed -= HandleCycleSecondaryPerformed;
             if (toggleMouseAimAction != null)
             {
                 toggleMouseAimAction.performed -= HandleToggleMouseAim;
@@ -136,8 +145,11 @@ namespace JetCombat.Input
             }
 
             boundJet = jet;
+            boundRb = jet != null ? jet.GetComponent<Rigidbody>() : null;
             aimCamera = cameraForAim;
             requestedFlaps = jet != null ? jet.CurrentFlapSetting : FlapSetting.Up;
+            hardpoints = jet != null ? jet.GetComponentsInChildren<HardpointController>(true) : Array.Empty<HardpointController>();
+            SelectFirstAvailableSecondary();
 
             if (boundJet != null)
             {
@@ -152,7 +164,23 @@ namespace JetCombat.Input
                 boundJet.OnFlapChangeRefused -= HandleFlapRefused;
             }
             boundJet = null;
+            boundRb = null;
             aimCamera = null;
+            hardpoints = Array.Empty<HardpointController>();
+            selectedSecondaryIndex = -1;
+        }
+
+        private void SelectFirstAvailableSecondary()
+        {
+            selectedSecondaryIndex = -1;
+            for (int i = 0; i < hardpoints.Length; i++)
+            {
+                if (hardpoints[i] != null && hardpoints[i].CanFireSecondary)
+                {
+                    selectedSecondaryIndex = i;
+                    return;
+                }
+            }
         }
 
         private void HandleFlapRefused(string _)
@@ -292,7 +320,70 @@ namespace JetCombat.Input
 
         private void HandleMissilePerformed(InputAction.CallbackContext ctx)
         {
+            if (inputBlocked || boundJet == null || hardpoints.Length == 0)
+            {
+                Debug.Log("Secondary: none");
+                OnMissilePressed?.Invoke();
+                return;
+            }
+
+            if (selectedSecondaryIndex < 0 || selectedSecondaryIndex >= hardpoints.Length || !hardpoints[selectedSecondaryIndex].CanFireSecondary)
+            {
+                SelectFirstAvailableSecondary();
+            }
+
+            if (selectedSecondaryIndex < 0 || !hardpoints[selectedSecondaryIndex].CanFireSecondary)
+            {
+                Debug.Log("Secondary: none");
+                OnMissilePressed?.Invoke();
+                return;
+            }
+
+            HardpointController hp = hardpoints[selectedSecondaryIndex];
+            Vector3 jetVel = boundRb != null ? boundRb.linearVelocity : Vector3.zero;
+            if (hp.TryFireOrdnance(jetVel, boundJet.transform.forward))
+            {
+                Debug.Log($"Secondary: fired {hp.WeaponType} from {hp.name} (rem={hp.RemainingOrdnance})");
+                AdvanceToNextSecondary(hp);
+            }
             OnMissilePressed?.Invoke();
+        }
+
+        private void AdvanceToNextSecondary(HardpointController lastFired)
+        {
+            bool lastWasRight = (lastFired.HardpointIndex % 2) == 0; // 01,03,05,07 (indices 0,2,4,6) are right
+            // Prefer opposite side first to alternate left/right, then any available secondary
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int step = 1; step <= hardpoints.Length; step++)
+                {
+                    int idx = (selectedSecondaryIndex + step) % hardpoints.Length;
+                    var cand = hardpoints[idx];
+                    if (cand == null || !cand.CanFireSecondary) continue;
+                    bool candIsRight = (cand.HardpointIndex % 2) == 0;
+                    if (pass == 0 && candIsRight == lastWasRight) continue;
+                    selectedSecondaryIndex = idx;
+                    return;
+                }
+            }
+            selectedSecondaryIndex = -1;
+        }
+
+        private void HandleCycleSecondaryPerformed(InputAction.CallbackContext ctx)
+        {
+            if (hardpoints.Length == 0) return;
+
+            for (int step = 1; step <= hardpoints.Length; step++)
+            {
+                int idx = (Mathf.Max(0, selectedSecondaryIndex) + step) % hardpoints.Length;
+                if (hardpoints[idx] != null && hardpoints[idx].CanFireSecondary)
+                {
+                    selectedSecondaryIndex = idx;
+                    Debug.Log($"Secondary selected: {hardpoints[idx].WeaponType} ({hardpoints[idx].name})");
+                    return;
+                }
+            }
+            Debug.Log("Secondary: none");
         }
 
         private void HandleToggleMouseAim(InputAction.CallbackContext ctx)

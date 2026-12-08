@@ -19,9 +19,14 @@ MonoBehaviour:
   chaseMaxFov: 85
   speedForMaxFov: 220
   fovSmoothSpeed: 6
-  freeLookRadius: 18
-  freeLookSensitivity: 0.2
-  freeLookRotationSmoothSpeed: 16
-  freeLookMaxPitch: 80
+  orbitSensitivity: 0.2
+  orbitRotationSmoothSpeed: 16
+  orbitReturnSpeed: 5
+  orbitMaxPitch: 80
+  zoomMinFov: 25
+  zoomDistancePullIn: 2.5
+  minOrbitDistance: 8
+  zoomStepPerNotch: 0.15
+  zoomSmoothSpeed: 24
   lowAltitudeThreshold: 50
   lowAltitudeMinAirspeed: 25
