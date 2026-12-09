@@ -21,11 +21,21 @@ namespace JetCombat.Damage
         private Rigidbody rb;
         private FlightController flightController;
         private string lastCollisionObject = "None";
+        private string lastDamageReason = "other";
         private float lastCollisionSpeed;
 
         public JetDamageData Data => damageData;
         public JetDestructionCause DestructionCause { get; private set; }
         public bool IsDestroyed => DestructionCause != JetDestructionCause.None;
+        public string DestructionDisplayReason => lastDamageReason switch
+        {
+            "AI missile" => "Shot down by enemy missile",
+            "AI gun" => "Shot down by enemy gun",
+            "extreme impact" => "Crashed into terrain",
+            "ground collision" => "Crashed into terrain",
+            "fuselage 0" => "Structural failure (Fuselage)",
+            _ => "Jet destroyed"
+        };
 
         public event Action<JetPartType, float> OnPartDamaged;
         public event Action<JetPartType, Vector3, Vector3, float, bool> OnPartHit;
@@ -42,6 +52,9 @@ namespace JetCombat.Damage
         public void ResetAllParts()
         {
             DestructionCause = JetDestructionCause.None;
+            lastCollisionObject = "None";
+            lastDamageReason = "other";
+            lastCollisionSpeed = 0f;
             for (int i = 0; i < conditions.Length; i++)
             {
                 conditions[i] = 1f;
@@ -124,9 +137,12 @@ namespace JetCombat.Damage
         /// <summary>
         /// Applies location-dependent damage so one projectile impact can damage nearby Hit_* parts within splashRadius.
         /// </summary>
-        public void ApplyHitDamage(JetPartType primaryPart, Vector3 worldHitPoint, float energy, float splashRadius = -1f)
+        public void ApplyHitDamage(JetPartType primaryPart, Vector3 worldHitPoint, float energy, float splashRadius = -1f, string sourceReason = null, string sourceObject = null)
         {
             if (damageData == null || energy <= 0f) return;
+
+            if (!string.IsNullOrEmpty(sourceReason)) lastDamageReason = sourceReason;
+            if (!string.IsNullOrEmpty(sourceObject)) lastCollisionObject = sourceObject;
 
             Vector3 outward = (worldHitPoint - transform.position);
             Vector3 normal = outward.sqrMagnitude > 0.0001f ? outward.normalized : transform.up;
@@ -154,7 +170,7 @@ namespace JetCombat.Damage
 
         public void TriggerPilotLost()
         {
-            Debug.LogError($"[CrashDiag] reason=PilotLost, obj={lastCollisionObject}, speed={lastCollisionSpeed:0.0}");
+            lastDamageReason = "other";
             TriggerDestruction(JetDestructionCause.PilotLost);
         }
 
@@ -190,11 +206,15 @@ namespace JetCombat.Damage
             bool wingOnly = count > 0;
             bool hitLeft = false;
             bool hitRight = false;
+            float maxNormalSpeed = 0f;
             Vector3 wingLeftPoint = Vector3.zero, wingLeftNormal = Vector3.up;
             Vector3 wingRightPoint = Vector3.zero, wingRightNormal = Vector3.up;
             for (int i = 0; i < count; i++)
             {
                 ContactPoint cp = collision.GetContact(i);
+                float nSpd = Mathf.Abs(Vector3.Dot(collision.relativeVelocity, cp.normal));
+                if (nSpd > maxNormalSpeed) maxNormalSpeed = nSpd;
+
                 JetPartType part = ResolvePartFromCollider(cp.thisCollider, cp.point);
                 if (part == JetPartType.Fuselage) hasFuselageContact = true;
                 if (part == JetPartType.WingLeft)
@@ -212,9 +232,10 @@ namespace JetCombat.Damage
                 else wingOnly = false;
             }
 
-            // Only a nose or belly (Fuselage) strike above extreme thresholds can trigger an instant Crash.
+            // Only a nose or belly (Fuselage) strike above extreme normal/sink thresholds triggers an instant Crash.
             bool extremeImpact = hasFuselageContact &&
-                                 (sinkSpeed >= damageData.extremeSinkSpeed || relSpeed >= damageData.extremeImpactSpeed);
+                                 (sinkSpeed >= damageData.extremeSinkSpeed || maxNormalSpeed >= damageData.extremeImpactSpeed);
+            lastDamageReason = extremeImpact ? "extreme impact" : "ground collision";
 
             // Non-fuselage wingtip/wing ground scrape only damages that wing(s), never triggers a crash.
             if (wingOnly && (hitLeft || hitRight))
@@ -247,8 +268,8 @@ namespace JetCombat.Damage
                 return;
             }
 
-            // Gear-up belly landing damages fuselage and wings; only destroys if Fuselage reaches 0 or impact is extreme.
-            if (!gearDown && !extremeImpact)
+            // Gear-up belly landing damages fuselage and wings only when Fuselage actually contacted ground.
+            if (!gearDown && !extremeImpact && hasFuselageContact)
             {
                 float fusEnergy = baseEnergy * 0.45f;
                 float wingEnergy = baseEnergy * damageData.bellySideWingMultiplier * 0.35f;
@@ -281,7 +302,6 @@ namespace JetCombat.Damage
 
             if (extremeImpact && !IsDestroyed)
             {
-                Debug.LogError($"[CrashDiag] reason=ExtremeFuselageImpact, obj={lastCollisionObject}, speed={relSpeed:0.0}");
                 TriggerDestruction(JetDestructionCause.Crash);
             }
 
@@ -302,6 +322,9 @@ namespace JetCombat.Damage
             {
                 var hb = col.GetComponent<JetPartHitbox>();
                 if (hb != null) return hb.PartType;
+                if (col.name == "Wheel_Front") return JetPartType.GearNose;
+                if (col.name == "Wheel_L") return JetPartType.GearLeft;
+                if (col.name == "Wheel_R") return JetPartType.GearRight;
             }
 
             if (hitboxes == null || hitboxes.Length == 0) return JetPartType.Fuselage;
@@ -347,7 +370,10 @@ namespace JetCombat.Damage
 
             if (conditions[(int)JetPartType.Fuselage] <= 0.0001f)
             {
-                Debug.LogError($"[CrashDiag] reason=FuselageZero, obj={lastCollisionObject}, speed={lastCollisionSpeed:0.0}");
+                if (string.IsNullOrEmpty(lastDamageReason) || lastDamageReason == "other")
+                {
+                    lastDamageReason = "fuselage 0";
+                }
                 TriggerDestruction(JetDestructionCause.StructuralFailure);
             }
         }
@@ -355,8 +381,11 @@ namespace JetCombat.Damage
         private void TriggerDestruction(JetDestructionCause cause)
         {
             if (IsDestroyed || cause == JetDestructionCause.None) return;
-            float spd = rb != null ? rb.linearVelocity.magnitude : lastCollisionSpeed;
-            Debug.LogError($"[CrashDiag] reason=TriggerDestruction:{cause}, obj={lastCollisionObject}, speed={spd:0.0}");
+            float spd = rb != null && !rb.isKinematic ? rb.linearVelocity.magnitude : lastCollisionSpeed;
+            Debug.LogError(
+                $"[JetDestroyed] reason={lastDamageReason} ({cause}), obj={lastCollisionObject}, speed={spd:0.0}, " +
+                $"parts=(Fus:{conditions[0]:0.00} Eng:{conditions[1]:0.00} WL:{conditions[2]:0.00} WR:{conditions[3]:0.00} " +
+                $"Tail:{conditions[4]:0.00} GN:{conditions[5]:0.00} GL:{conditions[6]:0.00} GR:{conditions[7]:0.00})");
             DestructionCause = cause;
 
             if (explosionParticles != null)

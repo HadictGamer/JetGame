@@ -23,4 +23,5 @@
 - Hardpoints 01-08 (odd right, even left) and Muzzle cannon load from ScriptableObjects with pooled projectiles.
 - IR seeker, PN-guided missiles, flares (X key), and target drones read from MissileData and FlareData ScriptableObjects with pooled projectiles.
 - Heat-seeking missile (`MissileSeeker`, 60 deg track) and Radar missile (`RadarSeeker`, 70 deg track, mid-course/active PN), chaff (`ChaffData`, B key), RWR warning HUD, and rocket pod salvos (`RocketData`) are ScriptableObject-driven and pooled with zero per-frame allocation; lock toggle (`L`), weapon type (`F`), seeker mode (`H`).
+- Missions (`MissionManager`, `MissionData` ScriptableObjects) support Destroy (AI jets + ground targets), Timed Path (8 sky ring gates), and Free Fly with full-screen uGUI Main Menu (MACH ZERO), Esc Pause Menu, HUD objectives, compass marker, and end screens.
 - Update CONTROLS.md whenever any input changes; keep it a short Key | What it does cheat sheet (max 5 words per action, no notes).

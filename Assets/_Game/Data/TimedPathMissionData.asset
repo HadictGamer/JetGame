@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0d6532e7c03517c4ea9a1500ff7c0ee4, type: 3}
+  m_Name: TimedPathMissionData
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Missions.MissionData
+  missionType: 1
+  missionTitle: Timed Path
+  missionSubtitle: Fly through all 8 sky gates before time expires.
+  requiredAiJets: 2
+  requiredGroundTargets: 3
+  timeLimitSeconds: 120
+  gateRadius: 38
+  gatePositions:
+  - {x: 0, y: 161.88, z: 700}
+  - {x: 140, y: 211.88, z: 1350}
+  - {x: 280, y: 251.88, z: 2000}
+  - {x: 120, y: 281.88, z: 2650}
+  - {x: -140, y: 251.88, z: 3300}
+  - {x: -260, y: 211.88, z: 3950}
+  - {x: -110, y: 181.88, z: 4600}
+  - {x: 0, y: 161.88, z: 5250}

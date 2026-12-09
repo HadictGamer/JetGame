@@ -48,6 +48,7 @@
 ## Menus
 | Key | What it does |
 |---|---|
+| `Esc` | Toggle pause menu |
 | `F1` | Toggle frame time overlay |
 | `F2` | Toggle camera smoothing |
 | `F3` | Cycle graphics quality |

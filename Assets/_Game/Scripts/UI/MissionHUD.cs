@@ -1,0 +1,358 @@
+using System.Text;
+using JetCombat.Missions;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+
+namespace JetCombat.UI
+{
+    /// <summary>
+    /// Unified full-screen uGUI menu & mission HUD controller:
+    /// ensures an EventSystem + InputSystemUIInputModule and a 1920x1080 ScreenSpaceOverlay MenuCanvas
+    /// with GraphicRaycaster, and drives Main Menu (MACH ZERO), Settings, Esc Pause Menu,
+    /// Mission Objectives, and Mission Complete/Failed screens. Zero per-frame allocations.
+    /// </summary>
+    public class MissionHUD : MonoBehaviour
+    {
+        private MissionManager manager;
+        private Canvas menuCanvas;
+        private GameObject mainMenuPanel;
+        private GameObject settingsPanel;
+        private GameObject pausePanel;
+        private GameObject objectivesPanel;
+        private GameObject completePanel;
+        private GameObject failedPanel;
+
+        private GameObject mainFirstBtn;
+        private GameObject settingsFirstBtn;
+        private GameObject pauseFirstBtn;
+        private GameObject completeFirstBtn;
+        private GameObject failedFirstBtn;
+
+        private TMP_Text objectivesText;
+        private TMP_Text completeSummaryText;
+        private TMP_Text failedReasonText;
+
+        private readonly StringBuilder sb = new StringBuilder(256);
+        private float refreshTimer;
+
+        public Canvas MenuCanvas => menuCanvas;
+
+        public void Initialize(MissionManager missionManager)
+        {
+            manager = missionManager;
+            EnsureEventSystem();
+            EnsurePanels();
+            RefreshPanels();
+        }
+
+        public static EventSystem EnsureEventSystem()
+        {
+            EventSystem es = EventSystem.current != null ? EventSystem.current : FindAnyObjectByType<EventSystem>();
+            if (es == null)
+            {
+                var esGo = new GameObject("EventSystem");
+                es = esGo.AddComponent<EventSystem>();
+            }
+
+            var oldModule = es.GetComponent<StandaloneInputModule>();
+            if (oldModule != null)
+            {
+                Destroy(oldModule);
+            }
+
+            if (es.GetComponent<InputSystemUIInputModule>() == null)
+            {
+                es.gameObject.AddComponent<InputSystemUIInputModule>();
+            }
+
+            return es;
+        }
+
+        private void EnsurePanels()
+        {
+            if (mainMenuPanel != null) return;
+
+            // Dedicated Screen-Space Overlay Menu Canvas (1920x1080, GraphicRaycaster)
+            var existingMenuCanvasGo = GameObject.Find("MainMenuCanvas");
+            if (existingMenuCanvasGo == null)
+            {
+                existingMenuCanvasGo = new GameObject("MainMenuCanvas");
+            }
+            menuCanvas = existingMenuCanvasGo.GetComponent<Canvas>();
+            if (menuCanvas == null) menuCanvas = existingMenuCanvasGo.AddComponent<Canvas>();
+            menuCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            menuCanvas.sortingOrder = 100;
+
+            var scaler = existingMenuCanvasGo.GetComponent<CanvasScaler>();
+            if (scaler == null) scaler = existingMenuCanvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
+
+            if (existingMenuCanvasGo.GetComponent<GraphicRaycaster>() == null)
+            {
+                existingMenuCanvasGo.AddComponent<GraphicRaycaster>();
+            }
+
+            // Objectives HUD panel on FighterHUDCanvas
+            Canvas hudCanvas = GetComponentInParent<Canvas>();
+            if (hudCanvas == null) hudCanvas = menuCanvas;
+            objectivesPanel = CreatePanel(hudCanvas.transform, "MissionObjectivesPanel",
+                new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-20f, -150f), new Vector2(280f, 190f), new Color(0.05f, 0.08f, 0.12f, 0.58f), false);
+            objectivesText = CreateLabel(objectivesPanel.transform, "ObjectivesText", 15f, TextAlignmentOptions.TopLeft,
+                new Vector2(12f, 10f), new Vector2(-12f, -10f));
+
+            // 1. Full-screen Main Menu (MACH ZERO)
+            mainMenuPanel = CreateFullscreenPanel(menuCanvas.transform, "MainMenuPanel", new Color(0.04f, 0.06f, 0.09f, 0.96f));
+            var title = CreateTopTitle(mainMenuPanel.transform, "MACH ZERO", 74f, new Color(0.92f, 0.96f, 1f, 1f));
+            var mainStack = CreateButtonStack(mainMenuPanel.transform, "MainButtons", new Vector2(0f, -30f));
+            mainFirstBtn = CreateMenuButton(mainStack, "BtnDestroy", "Destroy Mission", () => manager?.StartMission(0));
+            CreateMenuButton(mainStack, "BtnTimedPath", "Timed Path Mission", () => manager?.StartMission(1));
+            CreateMenuButton(mainStack, "BtnFreeFly", "Free Fly", () => manager?.StartFreeFly());
+            CreateMenuButton(mainStack, "BtnSettings", "Settings", () => manager?.OpenSettings());
+            CreateMenuButton(mainStack, "BtnQuit", "Quit", () => manager?.QuitGame());
+
+            // 2. Full-screen Settings Placeholder
+            settingsPanel = CreateFullscreenPanel(menuCanvas.transform, "SettingsPanel", new Color(0.04f, 0.06f, 0.09f, 0.96f));
+            CreateTopTitle(settingsPanel.transform, "SETTINGS", 56f, Color.white);
+            var settingsInfo = CreateLabel(settingsPanel.transform, "PlaceholderInfo", 24f, TextAlignmentOptions.Center,
+                new Vector2(80f, 140f), new Vector2(-80f, -140f));
+            settingsInfo.text = "Graphics & control settings placeholder.";
+            var settingsStack = CreateButtonStack(settingsPanel.transform, "SettingsButtons", new Vector2(0f, -160f));
+            settingsFirstBtn = CreateMenuButton(settingsStack, "BtnBack", "Back", () => manager?.EnterMainMenu());
+
+            // 3. Full-screen Pause Menu (Esc)
+            pausePanel = CreateFullscreenPanel(menuCanvas.transform, "PauseMenuPanel", new Color(0.03f, 0.05f, 0.08f, 0.88f));
+            CreateTopTitle(pausePanel.transform, "PAUSED", 60f, Color.white);
+            var pauseStack = CreateButtonStack(pausePanel.transform, "PauseButtons", new Vector2(0f, -30f));
+            pauseFirstBtn = CreateMenuButton(pauseStack, "BtnResume", "Resume", () => manager?.ResumeGame());
+            CreateMenuButton(pauseStack, "BtnRestart", "Restart", () => manager?.RetryMission());
+            CreateMenuButton(pauseStack, "BtnMainMenu", "Main Menu", () => manager?.EnterMainMenu());
+            CreateMenuButton(pauseStack, "BtnQuitPause", "Quit", () => manager?.QuitGame());
+
+            // 4. Full-screen Mission Complete
+            completePanel = CreateFullscreenPanel(menuCanvas.transform, "MissionCompletePanel", new Color(0.03f, 0.10f, 0.06f, 0.92f));
+            CreateTopTitle(completePanel.transform, "MISSION COMPLETE", 58f, new Color(0.35f, 1f, 0.45f, 1f));
+            completeSummaryText = CreateLabel(completePanel.transform, "Summary", 24f, TextAlignmentOptions.Center,
+                new Vector2(120f, 220f), new Vector2(-120f, -200f));
+            var compStack = CreateButtonStack(completePanel.transform, "CompleteButtons", new Vector2(0f, -190f));
+            completeFirstBtn = CreateMenuButton(compStack, "BtnRetryComplete", "Retry", () => manager?.RetryMission());
+            CreateMenuButton(compStack, "BtnMainComplete", "Main Menu", () => manager?.EnterMainMenu());
+
+            // 5. Full-screen Mission Failed
+            failedPanel = CreateFullscreenPanel(menuCanvas.transform, "MissionFailedPanel", new Color(0.14f, 0.04f, 0.04f, 0.92f));
+            CreateTopTitle(failedPanel.transform, "MISSION FAILED", 58f, new Color(1f, 0.32f, 0.28f, 1f));
+            failedReasonText = CreateLabel(failedPanel.transform, "Reason", 24f, TextAlignmentOptions.Center,
+                new Vector2(120f, 220f), new Vector2(-120f, -200f));
+            var failStack = CreateButtonStack(failedPanel.transform, "FailedButtons", new Vector2(0f, -190f));
+            failedFirstBtn = CreateMenuButton(failStack, "BtnRetryFailed", "Retry", () => manager?.RetryMission());
+            CreateMenuButton(failStack, "BtnMainFailed", "Main Menu", () => manager?.EnterMainMenu());
+        }
+
+        public void RefreshPanels()
+        {
+            if (manager == null) return;
+            EnsurePanels();
+
+            MissionState st = manager.CurrentState;
+            if (mainMenuPanel != null) mainMenuPanel.SetActive(st == MissionState.Select);
+            if (settingsPanel != null) settingsPanel.SetActive(st == MissionState.Settings);
+            if (pausePanel != null) pausePanel.SetActive(st == MissionState.Paused);
+            if (objectivesPanel != null) objectivesPanel.SetActive(st == MissionState.Active);
+            if (completePanel != null) completePanel.SetActive(st == MissionState.Complete);
+            if (failedPanel != null) failedPanel.SetActive(st == MissionState.Failed);
+
+            if (st == MissionState.Complete && completeSummaryText != null)
+            {
+                sb.Clear();
+                sb.AppendFormat("Time: {0:0.0} s\n", manager.ElapsedTime);
+                if (manager.ActiveMission != null && manager.ActiveMission.missionType == MissionType.TimedPath)
+                {
+                    sb.AppendFormat("Gates Passed: {0} / {1}\n", manager.CurrentGateIndex, manager.TotalGates);
+                }
+                else
+                {
+                    sb.AppendFormat("Targets Destroyed: {0} / {1}\n", manager.TargetsDestroyed, manager.TotalTargets);
+                    sb.AppendFormat("Accuracy: {0:0.0}%\n", manager.AccuracyPercent);
+                }
+                sb.AppendFormat("Damage Taken: {0:0}%", manager.DamageTakenPercent);
+                completeSummaryText.SetText(sb);
+            }
+            else if (st == MissionState.Failed && failedReasonText != null)
+            {
+                failedReasonText.text = manager.FailReason;
+            }
+
+            if (EventSystem.current != null)
+            {
+                GameObject sel = st switch
+                {
+                    MissionState.Select => mainFirstBtn,
+                    MissionState.Settings => settingsFirstBtn,
+                    MissionState.Paused => pauseFirstBtn,
+                    MissionState.Complete => completeFirstBtn,
+                    MissionState.Failed => failedFirstBtn,
+                    _ => null
+                };
+                EventSystem.current.SetSelectedGameObject(sel);
+            }
+
+            refreshTimer = 0f;
+        }
+
+        private void LateUpdate()
+        {
+            if (manager == null || manager.CurrentState != MissionState.Active || objectivesText == null) return;
+
+            refreshTimer -= Time.unscaledDeltaTime;
+            if (refreshTimer > 0f) return;
+            refreshTimer = 0.1f;
+
+            sb.Clear();
+            var m = manager.ActiveMission;
+            if (m == null) return;
+
+            sb.AppendLine(m.missionTitle);
+            if (m.missionType == MissionType.TimedPath)
+            {
+                int mins = Mathf.FloorToInt(manager.RemainingTime / 60f);
+                float secs = manager.RemainingTime - mins * 60f;
+                sb.AppendFormat("TIME: {0:00}:{1:00.0}\n", mins, secs);
+                sb.AppendFormat("GATES: {0} / {1}", manager.CurrentGateIndex, manager.TotalGates);
+            }
+            else
+            {
+                int rem = Mathf.Max(0, manager.TotalTargets - manager.TargetsDestroyed);
+                sb.AppendFormat("REMAINING: {0}\n", rem);
+                manager.AppendObjectiveChecklist(sb);
+            }
+            objectivesText.SetText(sb);
+        }
+
+        private static GameObject CreateFullscreenPanel(Transform parent, string name, Color bgCol)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var img = go.AddComponent<Image>();
+            img.color = bgCol;
+            img.raycastTarget = true;
+            return go;
+        }
+
+        private static GameObject CreatePanel(Transform parent, string name, Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 pos, Vector2 size, Color col, bool raycast)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = aMin;
+            rt.anchorMax = aMax;
+            rt.pivot = pivot;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            var img = go.AddComponent<Image>();
+            img.color = col;
+            img.raycastTarget = raycast;
+            return go;
+        }
+
+        private static TMP_Text CreateTopTitle(Transform parent, string text, float fontSize, Color col)
+        {
+            var go = new GameObject("Title");
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 1f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -90f);
+            rt.sizeDelta = new Vector2(900f, 110f);
+            var tmp = go.AddComponent<TextMeshProUGUI>();
+            tmp.text = text;
+            tmp.fontSize = fontSize;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = col;
+            tmp.raycastTarget = false;
+            return tmp;
+        }
+
+        private static Transform CreateButtonStack(Transform parent, string name, Vector2 anchoredPos)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = new Vector2(460f, 440f);
+            var vlg = go.AddComponent<VerticalLayoutGroup>();
+            vlg.spacing = 16f;
+            vlg.childAlignment = TextAnchor.MiddleCenter;
+            vlg.childControlWidth = false;
+            vlg.childControlHeight = false;
+            vlg.childForceExpandWidth = false;
+            vlg.childForceExpandHeight = false;
+            return go.transform;
+        }
+
+        private static TMP_Text CreateLabel(Transform parent, string name, float fontSize, TextAlignmentOptions align, Vector2 offsetMin, Vector2 offsetMax)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = offsetMin;
+            rt.offsetMax = offsetMax;
+            var tmp = go.AddComponent<TextMeshProUGUI>();
+            tmp.fontSize = fontSize;
+            tmp.alignment = align;
+            tmp.color = Color.white;
+            tmp.raycastTarget = false;
+            return tmp;
+        }
+
+        private static GameObject CreateMenuButton(Transform parent, string name, string label, UnityEngine.Events.UnityAction onClick)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.sizeDelta = new Vector2(420f, 70f);
+
+            var img = go.AddComponent<Image>();
+            img.color = Color.white;
+            img.raycastTarget = true;
+
+            var btn = go.AddComponent<Button>();
+            btn.targetGraphic = img;
+            btn.interactable = true;
+            btn.navigation = new Navigation { mode = Navigation.Mode.Automatic };
+            btn.colors = new ColorBlock
+            {
+                normalColor = new Color(0.14f, 0.22f, 0.34f, 0.96f),
+                highlightedColor = new Color(0.24f, 0.42f, 0.64f, 1f),
+                pressedColor = new Color(0.10f, 0.16f, 0.25f, 1f),
+                selectedColor = new Color(0.22f, 0.38f, 0.58f, 1f),
+                disabledColor = new Color(0.2f, 0.2f, 0.2f, 0.5f),
+                colorMultiplier = 1f,
+                fadeDuration = 0.08f
+            };
+            btn.onClick.AddListener(onClick);
+
+            var txt = CreateLabel(go.transform, "Label", 24f, TextAlignmentOptions.Center, Vector2.zero, Vector2.zero);
+            txt.text = label;
+            txt.fontStyle = FontStyles.Bold;
+            return go;
+        }
+    }
+}

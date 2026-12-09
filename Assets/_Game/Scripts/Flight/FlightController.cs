@@ -128,8 +128,12 @@ namespace JetCombat.Flight
             float dt = Time.fixedDeltaTime;
             Vector3 velocity = rb.linearVelocity;
             Speed = velocity.magnitude;
-            if (prevFixedSpeed - Speed > 40f) Debug.LogWarning($"[SpeedDrop] {prevFixedSpeed:0.0} -> {Speed:0.0} m/s\n{Environment.StackTrace}");
-            prevFixedSpeed = Speed;
+            bool skipSpeedDrop = rb.isKinematic || prevFixedSpeed <= 0.1f || (damageReceiver != null && damageReceiver.IsDestroyed);
+            if (!skipSpeedDrop && prevFixedSpeed - Speed > 40f)
+            {
+                Debug.LogWarning($"[SpeedDrop] {prevFixedSpeed:0.0} -> {Speed:0.0} m/s\n{Environment.StackTrace}");
+            }
+            prevFixedSpeed = skipSpeedDrop ? Speed : Speed;
             Altitude = transform.position.y;
 
             long tAb = FrameSpikeLogger.Begin();

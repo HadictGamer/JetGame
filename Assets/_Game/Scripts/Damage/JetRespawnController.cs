@@ -80,8 +80,6 @@ namespace JetCombat.Damage
 
         private void HandleJetDestroyed(JetDestructionCause cause)
         {
-            float spd = boundRb != null ? boundRb.linearVelocity.magnitude : 0f;
-            Debug.LogError($"[CrashDiag] reason=InputBlocked:{cause}, obj={(boundJet != null ? boundJet.name : "None")}, speed={spd:0.0}");
             if (boundInput != null)
             {
                 boundInput.SetInputBlocked(true);
@@ -97,7 +95,7 @@ namespace JetCombat.Damage
         {
             if (boundJet == null) return;
 
-            if (boundRb != null)
+            if (boundRb != null && !boundRb.isKinematic)
             {
                 boundRb.linearVelocity = Vector3.zero;
                 boundRb.angularVelocity = Vector3.zero;
