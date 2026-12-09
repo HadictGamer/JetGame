@@ -23,15 +23,27 @@ MonoBehaviour:
   condensationMaxScale: 1.35
   shockRingDuration: 0.65
   shockRingMaxScale: 22
-  vapourMinG: 4
-  vapourFullG: 7.5
-  vapourMinAoA: 14
-  vapourFullAoA: 28
+  vapourMinG: 9
+  vapourOffG: 8.4
+  vapourFullG: 11.5
+  vapourMinAoA: 25
+  vapourOffAoA: 23
+  vapourFullAoA: 36
   vapourMinSpeed: 40
   vapourLifetime: 0.28
-  maxWingtipAlpha: 0
+  vapourFadeRate: 6
   maxUpperWingEmission: 35
   maxWingRootEmission: 25
+  wingtipTrailMinG: 2.5
+  wingtipTrailFullG: 8
+  wingtipTrailMinBankDeg: 30
+  wingtipTrailMinPitchInput: 0.15
+  wingtipTrailMinSpeed: 35
+  wingtipTrailTime: 2
+  wingtipTrailMinWidth: 0.08
+  wingtipTrailMaxWidth: 0.24
+  wingtipTrailMinAlpha: 0.15
+  wingtipTrailMaxAlpha: 0.55
   contrailMinAltitude: 5000
   contrailFullAltitude: 6500
   contrailLifetime: 12
