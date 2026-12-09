@@ -5,9 +5,17 @@ using UnityEngine.UI;
 
 namespace JetCombat.UI
 {
+    public enum RwrThreatType
+    {
+        None = 0,
+        RadarTrack = 1,
+        HeatMissile = 2,
+        RadarMissile = 3
+    }
+
     /// <summary>
     /// Radar Warning Receiver (RWR) HUD indicator and warning tone placeholder.
-    /// Alerts when an enemy radar emitter or active radar missile is locked onto the bound aircraft.
+    /// Distinguishes RADAR TRACK, RADAR MSL, and HEAT MSL locked onto the bound aircraft.
     /// Zero per-frame allocations.
     /// </summary>
     public class RWRHUD : MonoBehaviour
@@ -19,7 +27,11 @@ namespace JetCombat.UI
         [SerializeField, Min(1f)] private float pulseSpeed = 6f;
 
         private RadarTarget boundTarget;
-        private bool currentlyLocked;
+        private HeatSource boundHeatTarget;
+        private HeadingTapeUI headingTapeUI;
+        private RwrThreatType currentThreat = RwrThreatType.None;
+
+        public RwrThreatType CurrentThreat => currentThreat;
 
         private void Awake()
         {
@@ -37,12 +49,14 @@ namespace JetCombat.UI
             {
                 rwrIndicatorRoot.SetActive(false);
             }
+            headingTapeUI = FindAnyObjectByType<HeadingTapeUI>();
         }
 
         public void Bind(RadarTarget target)
         {
             boundTarget = target;
-            SetAlert(false);
+            boundHeatTarget = target != null ? target.GetComponentInParent<Transform>()?.GetComponentInChildren<HeatSource>(true) : null;
+            SetThreat(RwrThreatType.None);
         }
 
         public void Unbind()
@@ -52,56 +66,117 @@ namespace JetCombat.UI
 
         private void LateUpdate()
         {
-            bool locked = IsTargetRadarLocked(boundTarget);
-            SetAlert(locked);
+            RwrThreatType threat = EvaluateThreat(boundTarget, boundHeatTarget, out bool hasMissilePos, out Vector3 nearestMissilePos);
+            SetThreat(threat);
 
-            if (locked && rwrIconImage != null)
+            if (headingTapeUI != null)
             {
-                float alpha = 0.45f + 0.55f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * pulseSpeed));
-                Color c = rwrIconImage.color;
-                c.a = alpha;
+                headingTapeUI.SetMissileMarker(hasMissilePos, nearestMissilePos);
+            }
+
+            if (threat != RwrThreatType.None && rwrIconImage != null)
+            {
+                float spd = threat == RwrThreatType.RadarTrack ? pulseSpeed * 0.5f : pulseSpeed;
+                float alpha = 0.45f + 0.55f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * spd));
+                Color c = threat switch
+                {
+                    RwrThreatType.RadarMissile => new Color(1f, 0.16f, 0.14f, alpha),
+                    RwrThreatType.HeatMissile => new Color(1f, 0.52f, 0.12f, alpha),
+                    _ => new Color(1f, 0.80f, 0.18f, alpha)
+                };
                 rwrIconImage.color = c;
             }
         }
 
-        private static bool IsTargetRadarLocked(RadarTarget target)
+        private static RwrThreatType EvaluateThreat(RadarTarget radarTarget, HeatSource heatTarget, out bool hasMissile, out Vector3 nearestMissilePos)
         {
-            if (target == null || !target.gameObject.activeInHierarchy) return false;
+            hasMissile = false;
+            nearestMissilePos = Vector3.zero;
+            float bestDistSq = float.MaxValue;
+            RwrThreatType result = RwrThreatType.None;
 
-            var emitters = RadarThreatEmitter.ActiveEmitters;
-            for (int i = 0; i < emitters.Count; i++)
+            if (radarTarget != null && radarTarget.gameObject.activeInHierarchy)
             {
-                var e = emitters[i];
-                if (e != null && e.LockedTarget == target) return true;
+                Vector3 tgtPos = radarTarget.WorldPosition;
+                var radarMissiles = OrdnanceProjectile.ActiveRadarMissiles;
+                for (int i = 0; i < radarMissiles.Count; i++)
+                {
+                    var m = radarMissiles[i];
+                    if (m != null && m.LockedRadarTarget == radarTarget)
+                    {
+                        result = RwrThreatType.RadarMissile;
+                        float dSq = (m.transform.position - tgtPos).sqrMagnitude;
+                        if (dSq < bestDistSq)
+                        {
+                            bestDistSq = dSq;
+                            nearestMissilePos = m.transform.position;
+                            hasMissile = true;
+                        }
+                    }
+                }
             }
 
-            var missiles = OrdnanceProjectile.ActiveRadarMissiles;
-            for (int i = 0; i < missiles.Count; i++)
+            if (heatTarget != null && heatTarget.gameObject.activeInHierarchy)
             {
-                var m = missiles[i];
-                if (m != null && m.LockedRadarTarget == target) return true;
+                Vector3 tgtPos = heatTarget.WorldPosition;
+                var heatMissiles = OrdnanceProjectile.ActiveHeatMissiles;
+                for (int i = 0; i < heatMissiles.Count; i++)
+                {
+                    var m = heatMissiles[i];
+                    if (m != null && m.LockedHeatTarget == heatTarget)
+                    {
+                        if (result == RwrThreatType.None) result = RwrThreatType.HeatMissile;
+                        float dSq = (m.transform.position - tgtPos).sqrMagnitude;
+                        if (dSq < bestDistSq)
+                        {
+                            bestDistSq = dSq;
+                            nearestMissilePos = m.transform.position;
+                            hasMissile = true;
+                        }
+                    }
+                }
             }
 
-            return false;
+            if (result != RwrThreatType.None) return result;
+
+            if (radarTarget != null && radarTarget.gameObject.activeInHierarchy)
+            {
+                var emitters = RadarThreatEmitter.ActiveEmitters;
+                for (int i = 0; i < emitters.Count; i++)
+                {
+                    var e = emitters[i];
+                    if (e != null && e.LockedTarget == radarTarget) return RwrThreatType.RadarTrack;
+                }
+            }
+
+            return RwrThreatType.None;
         }
 
-        private void SetAlert(bool locked)
+        private void SetThreat(RwrThreatType threat)
         {
-            if (currentlyLocked == locked) return;
-            currentlyLocked = locked;
+            if (currentThreat == threat) return;
+            currentThreat = threat;
 
+            bool active = threat != RwrThreatType.None;
             if (rwrIndicatorRoot != null)
             {
-                rwrIndicatorRoot.SetActive(locked);
+                rwrIndicatorRoot.SetActive(active);
             }
             if (rwrLabelText != null)
             {
-                rwrLabelText.text = locked ? "RWR LOCK" : string.Empty;
+                rwrLabelText.text = threat switch
+                {
+                    RwrThreatType.RadarMissile => "RWR: RADAR MSL",
+                    RwrThreatType.HeatMissile => "RWR: HEAT MSL",
+                    RwrThreatType.RadarTrack => "RWR: RADAR TRACK",
+                    _ => string.Empty
+                };
             }
             if (rwrToneSource != null)
             {
-                if (locked)
+                if (active)
                 {
+                    rwrToneSource.pitch = threat == RwrThreatType.RadarTrack ? 0.85f : 1.15f;
                     if (!rwrToneSource.isPlaying) rwrToneSource.Play();
                 }
                 else
@@ -118,7 +193,6 @@ namespace JetCombat.UI
             float[] samples = new float[length];
             for (int i = 0; i < length; i++)
             {
-                // Pulsed 1420 Hz RWR tone placeholder
                 float env = i < length / 2 ? 1f : 0.1f;
                 samples[i] = Mathf.Sin(2f * Mathf.PI * 1420f * i / sampleRate) * 0.35f * env;
             }

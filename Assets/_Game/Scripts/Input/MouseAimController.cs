@@ -202,10 +202,10 @@ namespace JetCombat.Input
             }
             dbgDesBank = desiredBank;
 
-            // 4) Roll command from (desiredBank - currentBank) + measured roll-rate damper + slew limit
+            // 4) Roll command from (desiredBank - currentBank) + measured roll-rate damper (+ because +Roll produces -Z angVel) + slew limit
             float bankError = Mathf.DeltaAngle(currentBank, desiredBank);
             float bankSmallScale = 0.4f + 0.6f * Mathf.Clamp01(Mathf.Abs(bankError) / 20f);
-            float targetRoll = Mathf.Clamp(bankError * rollGain * bankSmallScale - rollRateDeg * rollDamper, -1f, 1f);
+            float targetRoll = Mathf.Clamp(bankError * rollGain * bankSmallScale + rollRateDeg * rollDamper, -1f, 1f);
             outRoll = Mathf.MoveTowards(outRoll, targetRoll, rollSlew * dt);
 
             // 5) Pitch & yaw with near-target taper, G-limit, turn-rate limit, and measured rate damping
@@ -248,7 +248,7 @@ namespace JetCombat.Input
 
             float targetPitch = Mathf.Clamp(-localAngVelDeg.x * pitchDamper, -0.35f, 0.35f);
             float targetYaw = Mathf.Clamp(-localAngVelDeg.y * yawDamper, -0.35f, 0.35f);
-            float targetRoll = Mathf.Clamp(-currentBank * (rollGain * 0.35f) - rollRateDeg * rollDamper, -1f, 1f);
+            float targetRoll = Mathf.Clamp(-currentBank * (rollGain * 0.35f) + rollRateDeg * rollDamper, -1f, 1f);
 
             outPitch = Mathf.MoveTowards(outPitch, targetPitch, rollSlew * 1.5f * dt);
             outYaw = Mathf.MoveTowards(outYaw, targetYaw, rollSlew * 1.5f * dt);

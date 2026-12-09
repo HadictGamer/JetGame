@@ -20,6 +20,12 @@ namespace JetCombat.UI
         private int lastRoundedHeading = -1;
         private bool hasTargetMarker;
         private Vector3 targetWorldPos;
+        private RectTransform missileMarker;
+        private UnityEngine.UI.Image missileMarkerImage;
+        private bool hasMissileMarker;
+        private Vector3 missileWorldPos;
+
+        public bool IsMissileMarkerActive => missileMarker != null && missileMarker.gameObject.activeSelf;
 
         private void Awake()
         {
@@ -35,6 +41,19 @@ namespace JetCombat.UI
                 img.raycastTarget = false;
                 go.SetActive(false);
             }
+
+            if (missileMarker == null && tapeContent != null && tapeContent.parent != null)
+            {
+                var mGo = new GameObject("CompassMissileMarker");
+                mGo.transform.SetParent(tapeContent.parent, false);
+                missileMarker = mGo.AddComponent<RectTransform>();
+                missileMarker.sizeDelta = new Vector2(14f, 14f);
+                missileMarker.anchoredPosition = new Vector2(0f, 14f);
+                missileMarkerImage = mGo.AddComponent<UnityEngine.UI.Image>();
+                missileMarkerImage.color = new Color(1f, 0.14f, 0.12f, 0.95f);
+                missileMarkerImage.raycastTarget = false;
+                mGo.SetActive(false);
+            }
         }
 
         public void SetTargetMarker(bool active, Vector3 worldPos)
@@ -44,6 +63,16 @@ namespace JetCombat.UI
             if (!active && targetMarker != null && targetMarker.gameObject.activeSelf)
             {
                 targetMarker.gameObject.SetActive(false);
+            }
+        }
+
+        public void SetMissileMarker(bool active, Vector3 worldPos)
+        {
+            hasMissileMarker = active;
+            missileWorldPos = worldPos;
+            if (!active && missileMarker != null && missileMarker.gameObject.activeSelf)
+            {
+                missileMarker.gameObject.SetActive(false);
             }
         }
 
@@ -80,6 +109,32 @@ namespace JetCombat.UI
                         float relDeg = Mathf.Clamp(Mathf.DeltaAngle(heading, bearing), -45f, 45f);
                         if (!targetMarker.gameObject.activeSelf) targetMarker.gameObject.SetActive(true);
                         targetMarker.anchoredPosition = new Vector2(relDeg * pixelsPerDegree, targetMarker.anchoredPosition.y);
+                    }
+                }
+            }
+
+            if (missileMarker != null)
+            {
+                if (!hasMissileMarker)
+                {
+                    if (missileMarker.gameObject.activeSelf) missileMarker.gameObject.SetActive(false);
+                }
+                else
+                {
+                    Vector3 toM = missileWorldPos - flightController.transform.position;
+                    toM.y = 0f;
+                    float relDeg = 0f;
+                    if (toM.sqrMagnitude > 1f)
+                    {
+                        float bearing = Mathf.Atan2(toM.x, toM.z) * Mathf.Rad2Deg;
+                        relDeg = Mathf.Clamp(Mathf.DeltaAngle(heading, bearing), -45f, 45f);
+                    }
+                    if (!missileMarker.gameObject.activeSelf) missileMarker.gameObject.SetActive(true);
+                    missileMarker.anchoredPosition = new Vector2(relDeg * pixelsPerDegree, missileMarker.anchoredPosition.y);
+                    if (missileMarkerImage != null)
+                    {
+                        float a = 0.55f + 0.45f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 10f));
+                        missileMarkerImage.color = new Color(1f, 0.14f, 0.12f, a);
                     }
                 }
             }

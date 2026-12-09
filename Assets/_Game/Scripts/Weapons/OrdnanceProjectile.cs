@@ -14,6 +14,7 @@ namespace JetCombat.Weapons
     public class OrdnanceProjectile : MonoBehaviour
     {
         public static readonly List<OrdnanceProjectile> ActiveRadarMissiles = new List<OrdnanceProjectile>(32);
+        public static readonly List<OrdnanceProjectile> ActiveHeatMissiles = new List<OrdnanceProjectile>(32);
 
         [SerializeField, Min(0f)] private float ejectSpeed = 25f;
         [SerializeField, Min(10f)] private float rocketAcceleration = 110f;
@@ -49,8 +50,17 @@ namespace JetCombat.Weapons
         private bool isRadarMissile;
         private bool midCourseLost;
         private bool switchedToCoastSmoke;
+        private string damageSourceReason;
+        private string damageSourceObject;
 
         public RadarTarget LockedRadarTarget => launched && !exploded && isRadarMissile && decoyChaff == null ? currentRadarTarget : null;
+        public HeatSource LockedHeatTarget => launched && !exploded && !isBomb && !isRocket && !isRadarMissile ? currentTarget : null;
+
+        public void SetDamageSource(string reason, string sourceObj)
+        {
+            damageSourceReason = reason;
+            damageSourceObject = sourceObj;
+        }
 
         private void Awake()
         {
@@ -60,6 +70,7 @@ namespace JetCombat.Weapons
         private void OnDisable()
         {
             ActiveRadarMissiles.Remove(this);
+            ActiveHeatMissiles.Remove(this);
         }
 
         private void EnsureComponents()
@@ -183,6 +194,10 @@ namespace JetCombat.Weapons
             {
                 ActiveRadarMissiles.Add(this);
             }
+            else if (!isBomb && !isRocket && !isRadarMissile && !ActiveHeatMissiles.Contains(this))
+            {
+                ActiveHeatMissiles.Add(this);
+            }
 
             // Detach exact mounted mesh in the exact same world pose
             transform.SetParent(null, true);
@@ -196,6 +211,51 @@ namespace JetCombat.Weapons
                 if (fireTrail != null) fireTrail.Play(true);
                 if (smokeTrail != null) smokeTrail.Play(true);
             }
+        }
+
+        public void LaunchFromAi(
+            Vector3 worldPos,
+            Quaternion worldRot,
+            Vector3 inheritedVelocity,
+            Collider[] shooterColliders,
+            MissileData data,
+            HeatSource irTarget,
+            RadarTarget radarTarget,
+            string sourceObjName)
+        {
+            EnsureComponents();
+            missileData = data;
+            rocketData = null;
+            currentTarget = irTarget;
+            currentRadarTarget = radarTarget;
+            datalinkSeeker = null;
+            decoyChaff = null;
+            launcherRoot = null;
+            isBomb = false;
+            isRocket = false;
+            isRadarMissile = missileData != null && missileData.guidanceMode == MissileGuidanceMode.Radar;
+            midCourseLost = false; // AI missile uses active onboard guidance immediately
+            launched = true;
+            exploded = false;
+            switchedToCoastSmoke = false;
+            explosionTimer = 0f;
+            damageSourceReason = "AI missile";
+            damageSourceObject = sourceObjName;
+            if (explosionVisual != null) explosionVisual.SetActive(false);
+
+            if (isRadarMissile && !ActiveRadarMissiles.Contains(this)) ActiveRadarMissiles.Add(this);
+            else if (!isRadarMissile && !ActiveHeatMissiles.Contains(this)) ActiveHeatMissiles.Add(this);
+
+            transform.SetParent(null, false);
+            transform.SetPositionAndRotation(worldPos, worldRot);
+            gameObject.SetActive(true);
+
+            Vector3 dir = worldRot * Vector3.forward;
+            float initSpd = missileData != null ? missileData.ejectSpeed : ejectSpeed;
+            SetupLaunchPhysics(inheritedVelocity, dir, worldRot, shooterColliders, initSpd, false);
+
+            if (fireTrail != null) fireTrail.Play(true);
+            if (smokeTrail != null) smokeTrail.Play(true);
         }
 
         public void LaunchRocket(Vector3 worldPos, Quaternion worldRot, Vector3 inheritedVelocity, Collider[] jetColliders, RocketData data)
@@ -375,7 +435,7 @@ namespace JetCombat.Weapons
         {
             if (missileData == null || midCourseLost) return;
 
-            bool inMidCourse = age < missileData.midCourseDuration;
+            bool inMidCourse = datalinkSeeker != null && age < missileData.midCourseDuration;
             if (inMidCourse)
             {
                 // Mid-course datalink: player/launcher must maintain radar lock until active seeker takeover
@@ -580,6 +640,7 @@ namespace JetCombat.Weapons
             if (exploded) return;
             exploded = true;
             ActiveRadarMissiles.Remove(this);
+            ActiveHeatMissiles.Remove(this);
             StopTrails();
 
             float radius = isRocket
@@ -613,7 +674,7 @@ namespace JetCombat.Weapons
                     Vector3 pt = col.ClosestPoint(transform.position);
                     float dist = Vector3.Distance(transform.position, pt);
                     float falloff = Mathf.Clamp01(1f - dist / Mathf.Max(radius, 0.1f));
-                    hb.Receiver.ApplyHitDamage(hb.PartType, pt, energy * falloff, radius * 0.6f);
+                    hb.Receiver.ApplyHitDamage(hb.PartType, pt, energy * falloff, radius * 0.6f, damageSourceReason, damageSourceObject);
                 }
             }
 

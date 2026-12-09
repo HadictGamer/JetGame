@@ -33,6 +33,14 @@ namespace JetCombat.Weapons
         private bool isFiring;
         private Material runtimeTracerMat;
         private Mesh sharedCubeMesh;
+        private string damageSourceReason;
+        private string damageSourceObject;
+
+        public void SetDamageSource(string reason, string sourceObj)
+        {
+            damageSourceReason = reason;
+            damageSourceObject = sourceObj;
+        }
 
         public CannonData Data => cannonData;
         public Transform MuzzleTransform => muzzleTransform;
@@ -241,14 +249,14 @@ namespace JetCombat.Weapons
             var hb = hit.collider.GetComponent<JetPartHitbox>();
             if (hb != null && hb.Receiver != null)
             {
-                hb.Receiver.ApplyHitDamage(hb.PartType, hit.point, energy);
+                hb.Receiver.ApplyHitDamage(hb.PartType, hit.point, energy, -1f, damageSourceReason, damageSourceObject);
                 return;
             }
 
             var dr = hit.collider.GetComponentInParent<DamageReceiver>();
             if (dr != null)
             {
-                dr.ApplyHitDamage(JetPartType.Fuselage, hit.point, energy);
+                dr.ApplyHitDamage(JetPartType.Fuselage, hit.point, energy, -1f, damageSourceReason, damageSourceObject);
                 return;
             }
 

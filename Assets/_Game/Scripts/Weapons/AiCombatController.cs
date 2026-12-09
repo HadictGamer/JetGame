@@ -1,0 +1,265 @@
+using JetCombat.Damage;
+using JetCombat.Flight;
+using UnityEngine;
+
+namespace JetCombat.Weapons
+{
+    public enum AiCombatRole
+    {
+        Unarmed = 0,
+        GroundRadar = 1,
+        HeatFighter = 2,
+        RadarInterceptor = 3,
+        GroundSam = 4
+    }
+
+    /// <summary>
+    /// Equips enemy AI jets, armed drones, and SAM launchers with distinct roles:
+    /// CannonController (<= 1000 m forward cone) + pooled Heat-seeking or Radar missiles.
+    /// Uses the same gradual lock, firing cone, maxTrackAngleDeg hold, terrain LOS, and
+    /// lockBreakGraceTime rules as the player so dodging outside their cone unlocks them.
+    /// </summary>
+    public class AiCombatController : MonoBehaviour
+    {
+        [SerializeField] private AiCombatRole role = AiCombatRole.HeatFighter;
+        [SerializeField] private MissileData heatMissileData;
+        [SerializeField] private MissileData radarMissileData;
+        [SerializeField] private CannonController cannon;
+        [SerializeField] private DamageReceiver selfDamage;
+        [SerializeField] private GroundTarget selfGroundTarget;
+        [SerializeField, Min(200f)] private float cannonMaxRange = 1000f;
+        [SerializeField, Range(5f, 45f)] private float cannonConeHalfAngleDeg = 18f;
+        [SerializeField, Min(1f)] private float missileCooldown = 10f;
+
+        private OrdnanceProjectile[] missilePool;
+        private int poolCursor;
+        private Collider[] ownColliders;
+        private float missileCooldownTimer;
+        private float aiLockProgress;
+        private float aiOutOfLimitsTimer;
+        private bool aiHasLock;
+        private bool cannonWasFiring;
+
+        private FlightController playerJet;
+        private Rigidbody playerRb;
+        private DamageReceiver playerDamage;
+        private HeatSource playerHeat;
+        private RadarTarget playerRadar;
+
+        public AiCombatRole Role => role;
+        public bool HasLock => aiHasLock;
+        public float LockProgress => aiLockProgress;
+
+        private void Awake()
+        {
+            if (selfDamage == null) selfDamage = GetComponent<DamageReceiver>();
+            if (selfGroundTarget == null) selfGroundTarget = GetComponent<GroundTarget>();
+            if (cannon == null) cannon = GetComponent<CannonController>();
+            if (cannon != null) cannon.SetDamageSource("AI gun", name);
+
+            ownColliders = GetComponentsInChildren<Collider>(true);
+            missileCooldownTimer = 1.5f;
+            BuildMissilePool();
+        }
+
+        private void OnDisable()
+        {
+            StopCannon();
+            ResetAiLock();
+        }
+
+        public void Configure(AiCombatRole aiRole, MissileData heatData, MissileData radarData)
+        {
+            role = aiRole;
+            if (heatData != null) heatMissileData = heatData;
+            if (radarData != null) radarMissileData = radarData;
+            if (missilePool == null) BuildMissilePool();
+        }
+
+        private void ResetAiLock()
+        {
+            aiLockProgress = 0f;
+            aiOutOfLimitsTimer = 0f;
+            aiHasLock = false;
+        }
+
+        private void BuildMissilePool()
+        {
+            if (role != AiCombatRole.HeatFighter && role != AiCombatRole.RadarInterceptor && role != AiCombatRole.GroundSam)
+            {
+                return;
+            }
+
+            const int poolSize = 4;
+            missilePool = new OrdnanceProjectile[poolSize];
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            Material mat = new Material(lit) { name = "Runtime_AiMissile_URP", color = new Color(0.85f, 0.22f, 0.18f, 1f) };
+
+            var poolRoot = new GameObject($"{name}_AiMissilePool");
+            for (int i = 0; i < poolSize; i++)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                go.name = $"{name}_AiMsl_{i}";
+                go.transform.SetParent(poolRoot.transform, false);
+                go.transform.localScale = new Vector3(0.35f, 1.4f, 0.35f);
+                go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+                var rb = go.AddComponent<Rigidbody>();
+                rb.mass = 40f;
+                var proj = go.AddComponent<OrdnanceProjectile>();
+                proj.EnsureTrailSystems(true);
+                go.SetActive(false);
+                missilePool[i] = proj;
+            }
+        }
+
+        private void ResolvePlayer()
+        {
+            if (playerJet != null) return;
+            var jets = FindObjectsByType<FlightController>();
+            for (int i = 0; i < jets.Length; i++)
+            {
+                if (jets[i] != null && jets[i].gameObject != gameObject)
+                {
+                    playerJet = jets[i];
+                    playerRb = playerJet.GetComponent<Rigidbody>();
+                    playerDamage = playerJet.GetComponent<DamageReceiver>();
+                    playerHeat = playerJet.GetComponentInChildren<HeatSource>(true);
+                    playerRadar = playerJet.GetComponentInChildren<RadarTarget>(true);
+                    break;
+                }
+            }
+        }
+
+        private void Update()
+        {
+            if (role == AiCombatRole.Unarmed || role == AiCombatRole.GroundRadar) return;
+            if ((selfDamage != null && selfDamage.IsDestroyed) || (selfGroundTarget != null && selfGroundTarget.IsDestroyed))
+            {
+                StopCannon();
+                ResetAiLock();
+                return;
+            }
+
+            ResolvePlayer();
+            if (playerJet == null || (playerRb != null && playerRb.isKinematic) || (playerDamage != null && playerDamage.IsDestroyed))
+            {
+                StopCannon();
+                ResetAiLock();
+                return;
+            }
+
+            Vector3 origin = transform.position;
+            Vector3 toPlayer = playerJet.transform.position - origin;
+            float dist = toPlayer.magnitude;
+            if (dist < 5f) return;
+
+            float angle = Vector3.Angle(transform.forward, toPlayer);
+
+            // 1. Cannon engagement (fighters only, <= 1000 m inside forward cone)
+            if (cannon != null && (role == AiCombatRole.HeatFighter || role == AiCombatRole.RadarInterceptor))
+            {
+                bool shouldFireGun = dist <= cannonMaxRange && angle <= cannonConeHalfAngleDeg;
+                cannon.SetFiring(shouldFireGun);
+                if (shouldFireGun && !cannonWasFiring)
+                {
+                    Debug.Log($"AI fire: cannon ({name})");
+                }
+                cannonWasFiring = shouldFireGun;
+            }
+
+            // 2. Fair gradual missile lock & unlock (same MissileData rules as player)
+            UpdateMissileLockAndFire(origin, toPlayer, dist, angle, Time.deltaTime);
+        }
+
+        private void StopCannon()
+        {
+            if (cannon != null && cannonWasFiring) cannon.SetFiring(false);
+            cannonWasFiring = false;
+        }
+
+        private void UpdateMissileLockAndFire(Vector3 origin, Vector3 toPlayer, float dist, float angle, float dt)
+        {
+            bool useRadar = role == AiCombatRole.RadarInterceptor || role == AiCombatRole.GroundSam;
+            MissileData data = useRadar ? radarMissileData : heatMissileData;
+            if (data == null || missilePool == null) return;
+
+            missileCooldownTimer = Mathf.Max(0f, missileCooldownTimer - dt);
+
+            float maxRange = data.seekerMaxRange;
+            float acquireCone = role == AiCombatRole.GroundSam ? 180f : data.seekerConeHalfAngleDeg;
+            float holdCone = role == AiCombatRole.GroundSam ? 180f : data.maxTrackAngleDeg;
+            bool clearLos = HasClearLos(origin, playerJet.transform.position);
+
+            if (aiHasLock)
+            {
+                bool withinHold = dist <= maxRange && angle <= holdCone && clearLos;
+                if (withinHold)
+                {
+                    aiOutOfLimitsTimer = 0f;
+                    if (missileCooldownTimer <= 0f)
+                    {
+                        FireAiMissile(origin, toPlayer, data, useRadar);
+                    }
+                }
+                else
+                {
+                    aiOutOfLimitsTimer += dt;
+                    if (aiOutOfLimitsTimer >= data.lockBreakGraceTime)
+                    {
+                        ResetAiLock();
+                    }
+                }
+                return;
+            }
+
+            bool withinAcquire = dist <= maxRange && angle <= acquireCone && clearLos;
+            if (!withinAcquire)
+            {
+                aiLockProgress = Mathf.Max(0f, aiLockProgress - data.lockDrainRate * dt);
+                return;
+            }
+
+            float tRange = Mathf.Clamp01(dist / Mathf.Max(maxRange, 1f));
+            float lockTime = Mathf.Max(0.1f, Mathf.Lerp(data.autoMinLockTime, data.autoMaxLockTime, tRange));
+            aiLockProgress = Mathf.Clamp01(aiLockProgress + dt / lockTime);
+            if (aiLockProgress >= 1f)
+            {
+                aiHasLock = true;
+                aiOutOfLimitsTimer = 0f;
+            }
+        }
+
+        private bool HasClearLos(Vector3 origin, Vector3 targetPos)
+        {
+            if (Physics.Linecast(origin, targetPos, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore))
+            {
+                Transform hitRoot = hit.transform != null ? hit.transform.root : null;
+                if (hitRoot != transform.root && hitRoot != playerJet.transform.root) return false;
+            }
+            return true;
+        }
+
+        private void FireAiMissile(Vector3 origin, Vector3 toPlayer, MissileData data, bool useRadar)
+        {
+            OrdnanceProjectile proj = missilePool[poolCursor];
+            poolCursor = (poolCursor + 1) % missilePool.Length;
+            if (proj == null) return;
+
+            Vector3 dir = toPlayer.normalized;
+            Vector3 spawnPos = origin + dir * 4f + Vector3.up * 1.5f;
+            Quaternion rot = Quaternion.LookRotation(dir);
+            proj.LaunchFromAi(
+                spawnPos,
+                rot,
+                Vector3.zero,
+                ownColliders,
+                data,
+                useRadar ? null : playerHeat,
+                useRadar ? playerRadar : null,
+                name);
+
+            missileCooldownTimer = missileCooldown;
+            Debug.Log($"AI fire: {(useRadar ? "radar" : "heat")} missile ({name})");
+        }
+    }
+}

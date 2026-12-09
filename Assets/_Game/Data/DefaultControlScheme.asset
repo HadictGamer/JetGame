@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7e48cf1cc4c351e4f92b95ae4ceadf23, type: 3}
   m_Name: DefaultControlScheme
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Input.ControlSchemeData
-  mouseSensitivity: 1
-  mouseFilterRate: 18
-  aimFilterRate: 14
+  mouseSensitivity: 0.75
+  mouseFilterRate: 14
+  aimFilterRate: 12
   deadZoneRadiusPx: 18
   errorDeadZoneDeg: 2
   invertMouseY: 0
@@ -23,12 +23,12 @@ MonoBehaviour:
   recenterSpeed: 0.35
   maxBankAngle: 60
   bankFullErrorDeg: 35
-  rollGain: 0.024
-  rollDamper: 0.016
-  rollSlewRate: 3.5
-  maxTurnRateDegPerSec: 45
+  rollGain: 0.018
+  rollDamper: 0.024
+  rollSlewRate: 2.5
+  maxTurnRateDegPerSec: 40
   maxGForce: 9
-  pitchGain: 0.045
-  pitchDamper: 0.014
-  yawGain: 0.025
-  yawDamper: 0.01
+  pitchGain: 0.028
+  pitchDamper: 0.018
+  yawGain: 0.018
+  yawDamper: 0.012
