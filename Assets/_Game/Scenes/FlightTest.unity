@@ -29393,6 +29393,7 @@ MonoBehaviour:
   cannon: {fileID: 0}
   selfDamage: {fileID: 0}
   selfGroundTarget: {fileID: 0}
+  maxEngagementRange: 4500
   cannonMaxRange: 1000
   cannonConeHalfAngleDeg: 18
   missileCooldown: 10
@@ -29410,6 +29411,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.RadarThreatEmitter
   radarMissileData: {fileID: 11400000, guid: 58df584d13606fa45b50306d99fbff00, type: 2}
   fallbackLockRange: 9000
+  maxEngagementRange: 4500
   useForwardCone: 0
   emitterEnabled: 1
 --- !u!1 &733191205 stripped
@@ -39136,6 +39138,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.RadarThreatEmitter
   radarMissileData: {fileID: 11400000, guid: 58df584d13606fa45b50306d99fbff00, type: 2}
   fallbackLockRange: 9000
+  maxEngagementRange: 4500
   useForwardCone: 0
   emitterEnabled: 1
 --- !u!1 &935712751
@@ -61046,6 +61049,7 @@ MonoBehaviour:
   cannon: {fileID: 1395155750}
   selfDamage: {fileID: 0}
   selfGroundTarget: {fileID: 0}
+  maxEngagementRange: 4500
   cannonMaxRange: 1000
   cannonConeHalfAngleDeg: 18
   missileCooldown: 10
@@ -61080,6 +61084,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Weapons.RadarThreatEmitter
   radarMissileData: {fileID: 11400000, guid: 58df584d13606fa45b50306d99fbff00, type: 2}
   fallbackLockRange: 9000
+  maxEngagementRange: 4500
   useForwardCone: 1
   emitterEnabled: 1
 --- !u!1 &1396309077
@@ -73128,7 +73133,7 @@ MonoBehaviour:
   portName: COM8
   baudRate: 115200
   invertRoll: 0
-  invertPitch: 0
+  invertPitch: 1
   invertYaw: 0
   lcdLine1: 
   lcdLine2: 
@@ -73521,6 +73526,7 @@ MonoBehaviour:
   cannon: {fileID: 1603121136}
   selfDamage: {fileID: 0}
   selfGroundTarget: {fileID: 0}
+  maxEngagementRange: 4500
   cannonMaxRange: 1000
   cannonConeHalfAngleDeg: 18
   missileCooldown: 10
