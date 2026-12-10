@@ -21,7 +21,8 @@ namespace JetCombat.Missions
         Paused = 3,
         Settings = 4,
         Complete = 5,
-        Failed = 6
+        Failed = 6,
+        ControllerSetup = 7
     }
 
     /// <summary>
@@ -52,6 +53,7 @@ namespace JetCombat.Missions
 
         private MissionState currentState = MissionState.Select;
         private MissionState stateBeforePause = MissionState.FreeFly;
+        private MissionState stateBeforeControllerSetup = MissionState.Settings;
         private MissionData activeMission;
         private int activeMissionIndex;
         private float elapsedTime;
@@ -140,7 +142,7 @@ namespace JetCombat.Missions
 
         private void Start()
         {
-            if (missionHUD != null) missionHUD.Initialize(this);
+            if (missionHUD != null) missionHUD.Initialize(this, playerInput);
             EnterMainMenu();
 
             var es = EventSystem.current != null ? EventSystem.current : FindAnyObjectByType<EventSystem>();
@@ -316,6 +318,24 @@ namespace JetCombat.Missions
             if (missionHUD != null) missionHUD.RefreshPanels();
         }
 
+        public void OpenControllerSetup()
+        {
+            if (currentState == MissionState.ControllerSetup) return;
+            stateBeforeControllerSetup = currentState;
+            currentState = MissionState.ControllerSetup;
+            ApplyMenuOpenState(true);
+            if (missionHUD != null) missionHUD.RefreshPanels();
+        }
+
+        public void CloseControllerSetup()
+        {
+            if (currentState != MissionState.ControllerSetup) return;
+            currentState = stateBeforeControllerSetup;
+            bool keepPaused = currentState != MissionState.Active && currentState != MissionState.FreeFly;
+            ApplyMenuOpenState(keepPaused);
+            if (missionHUD != null) missionHUD.RefreshPanels();
+        }
+
         public void RetryMission()
         {
             if (stateBeforePause == MissionState.FreeFly && activeMission == null)
@@ -423,8 +443,28 @@ namespace JetCombat.Missions
 
         private void Update()
         {
+            if (Keyboard.current != null && Keyboard.current.f6Key.wasPressedThisFrame)
+            {
+                if (currentState == MissionState.ControllerSetup)
+                {
+                    CloseControllerSetup();
+                    return;
+                }
+                if (currentState == MissionState.Active || currentState == MissionState.FreeFly ||
+                    currentState == MissionState.Paused)
+                {
+                    OpenControllerSetup();
+                    return;
+                }
+            }
+
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
+                if (currentState == MissionState.ControllerSetup)
+                {
+                    CloseControllerSetup();
+                    return;
+                }
                 if (currentState == MissionState.Active || currentState == MissionState.FreeFly)
                 {
                     PauseGame();

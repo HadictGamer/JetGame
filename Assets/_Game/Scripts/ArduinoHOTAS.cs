@@ -1,137 +1,217 @@
 using System;
 using System.IO.Ports;
 using System.Threading;
+using JetCombat.Input;
 using UnityEngine;
 
-// Reads the Mach Zero Arduino HOTAS over USB serial and drives its LCD + 7-segment.
-// Needs: Project Settings > Player > Api Compatibility Level = .NET Framework
-// Close the Arduino IDE Serial Monitor before pressing Play (only one app can own the port).
+// Reads the Mach Zero Arduino HOTAS over USB serial.
+// Packet format: J,<roll>,<pitch>,<yaw>,<throttle>,<button>\n.
+// Axis fields are integer thousandths; button is 0 or 1.
 public class ArduinoHOTAS : MonoBehaviour
 {
     public static ArduinoHOTAS Instance { get; private set; }
-
-    [Header("Connection")]
-    public string portName = "COM3";   // check Arduino IDE > Tools > Port
+    public string portName = "COM3";
+    public bool autoDetectPort = true;
     public int baudRate = 115200;
+    public float reconnectSeconds = 2f;
+    public bool invertRoll, invertPitch, invertYaw;
 
-    [Header("Axis options")]
-    public bool invertRoll;
-    public bool invertPitch;
-    public bool invertYaw;
-
-    // ----- Inputs: read these from the jet controller -----
-    public float Roll { get; private set; }      // -1..1
-    public float Pitch { get; private set; }     // -1..1
-    public float Yaw { get; private set; }       // -1..1
-    public float Throttle { get; private set; }  // 0..1
+    public float Roll { get; private set; }
+    public float Pitch { get; private set; }
+    public float Yaw { get; private set; }
+    public float Throttle { get; private set; }
     public bool Button { get; private set; }
-    public bool ButtonDown { get; private set; } // true only on the press frame
-    public bool Connected => port != null && port.IsOpen && Time.unscaledTime - lastPacketTime < 1f;
+    public bool ButtonDown { get; private set; }
+    public bool Connected => serialConnected && Time.unscaledTime - lastPacketTime < 1f;
+    public bool SerialConnected => serialConnected;
+    public string ActivePort => activePort;
+    public string LastRawLine => lastRawLine;
+    public float LastPacketAge => Time.unscaledTime - lastPacketTime;
 
-    // ----- Outputs: set these from the game every frame -----
     [HideInInspector] public string lcdLine1 = "";
     [HideInInspector] public string lcdLine2 = "";
-    [HideInInspector] public char digit = '-';   // '0'-'9', '-' or ' '
+    [HideInInspector] public char digit = '-';
 
-    SerialPort port;
-    Thread readThread;
-    volatile bool running;
-    readonly object lockObj = new object();
-    int rRoll, rPitch, rYaw, rThr, rBtn;
-    bool fresh, lastBtn;
-    float lastPacketTime = -10f, nextSend;
+    private readonly object sync = new object();
+    private SerialPort port;
+    private Thread readThread;
+    private volatile bool running;
+    private volatile bool serialConnected;
+    private volatile bool serialInputEnabled = true;
+    private string activePort = "";
+    private string lastRawLine = "";
+    private string pendingRawLine = "";
+    private int rawRoll, rawPitch, rawYaw, rawThrottle, rawButton;
+    private bool packetReady, lastButton;
+    private long lastPacketUtcTicks;
+    private float lastPacketTime = -10f;
+    private float nextSend;
 
-    void Awake()
+    private void Awake()
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
         DontDestroyOnLoad(gameObject);
     }
 
-    void Start() => Open();
+    private void Start() => StartReader();
 
-    void Open()
+    public void Configure(JoystickFlightInputData data)
     {
-        try
-        {
-            port = new SerialPort(portName, baudRate)
-            {
-                ReadTimeout = 100,
-                WriteTimeout = 50,
-                NewLine = "\n",
-                DtrEnable = true
-            };
-            port.Open();
-            running = true;
-            readThread = new Thread(ReadLoop) { IsBackground = true };
-            readThread.Start();
-        }
-        catch (Exception e)
-        {
-            Debug.LogWarning($"HOTAS: could not open {portName} ({e.Message}). Keyboard/mouse still work.");
-            port = null;
-        }
+        if (data == null) return;
+        portName = data.serialPort;
+        serialInputEnabled = data.serialEnabled;
+        autoDetectPort = data.serialAutoDetectPort;
+        baudRate = data.serialBaudRate;
+        reconnectSeconds = data.serialReconnectSeconds;
     }
 
-    void ReadLoop()
+    private void StartReader()
+    {
+        if (running) return;
+        running = true;
+        readThread = new Thread(ReadLoop) { IsBackground = true, Name = "ArduinoHOTAS.Serial" };
+        readThread.Start();
+    }
+
+    private void ReadLoop()
     {
         while (running)
         {
+            if (!serialInputEnabled)
+            {
+                MarkDisconnected();
+                Thread.Sleep(250);
+                continue;
+            }
+            if (port == null || !port.IsOpen)
+            {
+                TryOpenPort();
+                if (port == null || !port.IsOpen) Thread.Sleep(Mathf.Max(250, Mathf.RoundToInt(reconnectSeconds * 1000f)));
+                continue;
+            }
             try
             {
                 string line = port.ReadLine().Trim();
-                if (!line.StartsWith("J,")) continue;
-                string[] p = line.Split(',');
-                if (p.Length < 6) continue;
-                int a = int.Parse(p[1]), b = int.Parse(p[2]), c = int.Parse(p[3]);
-                int t = int.Parse(p[4]), btn = int.Parse(p[5]);
-                lock (lockObj) { rRoll = a; rPitch = b; rYaw = c; rThr = t; rBtn = btn; fresh = true; }
+                if (!string.IsNullOrEmpty(line))
+                {
+                    lock (sync) pendingRawLine = line;
+                    ParsePacket(line);
+                }
             }
-            catch (TimeoutException) { }
-            catch (Exception) { if (!running) break; }
+            catch (TimeoutException)
+            {
+                if (DateTime.UtcNow.Ticks - lastPacketUtcTicks > TimeSpan.FromSeconds(2).Ticks)
+                    MarkDisconnected();
+            }
+            catch (Exception) { MarkDisconnected(); }
         }
     }
 
-    void Update()
+    private void TryOpenPort()
     {
-        lock (lockObj)
+        string[] candidates;
+        try { candidates = autoDetectPort ? SerialPort.GetPortNames() : new[] { portName }; }
+        catch { candidates = new[] { portName }; }
+        for (int i = 0; running && i < candidates.Length; i++)
         {
-            if (fresh)
+            string candidate = candidates[i];
+            if (string.IsNullOrEmpty(candidate)) continue;
+            try
             {
-                fresh = false;
-                lastPacketTime = Time.unscaledTime;
-                Roll = (invertRoll ? -rRoll : rRoll) / 1000f;
-                Pitch = (invertPitch ? -rPitch : rPitch) / 1000f;
-                Yaw = (invertYaw ? -rYaw : rYaw) / 1000f;
-                Throttle = rThr / 1000f;
-                Button = rBtn == 1;
+                SerialPort candidatePort = new SerialPort(candidate, baudRate)
+                {
+                    ReadTimeout = 250,
+                    WriteTimeout = 100,
+                    NewLine = "\n",
+                    DtrEnable = true
+                };
+                candidatePort.Open();
+                port = candidatePort;
+                activePort = candidate;
+                serialConnected = true;
+                lastPacketUtcTicks = DateTime.UtcNow.Ticks;
+                return;
+            }
+            catch
+            {
+                try { port?.Close(); } catch { }
+                port = null;
             }
         }
-        ButtonDown = Button && !lastBtn;
-        lastBtn = Button;
+        serialConnected = false;
+        activePort = "";
+    }
 
+    private void ParsePacket(string line)
+    {
+        if (!line.StartsWith("J,", StringComparison.Ordinal)) return;
+        string[] fields = line.Split(',');
+        if (fields.Length < 6 || !int.TryParse(fields[1], out int roll) || !int.TryParse(fields[2], out int pitch) ||
+            !int.TryParse(fields[3], out int yaw) || !int.TryParse(fields[4], out int throttle) ||
+            !int.TryParse(fields[5], out int button)) return;
+        lock (sync)
+        {
+            rawRoll = roll;
+            rawPitch = pitch;
+            rawYaw = yaw;
+            rawThrottle = throttle;
+            rawButton = button;
+            packetReady = true;
+            lastPacketUtcTicks = DateTime.UtcNow.Ticks;
+        }
+    }
+
+    private void Update()
+    {
+        bool received = false;
+        lock (sync)
+        {
+            if (!string.IsNullOrEmpty(pendingRawLine)) lastRawLine = pendingRawLine;
+            if (packetReady)
+            {
+                packetReady = false;
+                Roll = Mathf.Clamp((invertRoll ? -rawRoll : rawRoll) / 1000f, -1f, 1f);
+                Pitch = Mathf.Clamp((invertPitch ? -rawPitch : rawPitch) / 1000f, -1f, 1f);
+                Yaw = Mathf.Clamp((invertYaw ? -rawYaw : rawYaw) / 1000f, -1f, 1f);
+                Throttle = Mathf.Clamp01(rawThrottle / 1000f);
+                Button = rawButton != 0;
+                lastPacketTime = Time.unscaledTime;
+                received = true;
+            }
+        }
+        ButtonDown = received && Button && !lastButton;
+        lastButton = Button;
         if (port != null && port.IsOpen && Time.unscaledTime >= nextSend)
         {
-            nextSend = Time.unscaledTime + 0.1f;   // 10 Hz is plenty for the LCD
+            nextSend = Time.unscaledTime + 0.1f;
             try { port.Write(Fit(lcdLine1) + "|" + Fit(lcdLine2) + "|" + digit + "\n"); }
-            catch (Exception) { }
+            catch { MarkDisconnected(); }
         }
     }
 
-    static string Fit(string s)
+    private void MarkDisconnected()
     {
-        s = (s ?? "").Replace("|", " ");
-        return s.Length > 16 ? s.Substring(0, 16) : s.PadRight(16);
+        serialConnected = false;
+        try { port?.Close(); } catch { }
+        port = null;
+        activePort = "";
     }
 
-    void OnApplicationQuit() => Close();
-    void OnDestroy() { if (Instance == this) Close(); }
+    private static string Fit(string value)
+    {
+        string safe = (value ?? "").Replace("|", " ");
+        return safe.Length > 16 ? safe.Substring(0, 16) : safe.PadRight(16);
+    }
 
-    void Close()
+    private void OnApplicationQuit() => Close();
+    private void OnDestroy() { if (Instance == this) Close(); }
+    private void Close()
     {
         running = false;
-        try { readThread?.Join(200); } catch { }
-        try { if (port != null && port.IsOpen) port.Close(); } catch { }
+        try { readThread?.Join(400); } catch { }
+        try { port?.Close(); } catch { }
         port = null;
+        serialConnected = false;
     }
 }

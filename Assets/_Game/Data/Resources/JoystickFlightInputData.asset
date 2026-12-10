@@ -1,0 +1,107 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b2e2f634a7d24c7e9fe932004ed553bc, type: 3}
+  m_Name: JoystickFlightInputData
+  m_EditorClassIdentifier: Assembly-CSharp::JetCombat.Input.JoystickFlightInputData
+  pitch:
+    controlPath:
+    min: -1
+    max: 1
+    center: 0
+    calibrated: 0
+    useSerial: 1
+    serialAxis: 1
+    deadZone: 0.08
+    sensitivity: 1
+    invert: 1
+    responseCurve: {serializedVersion: 2, m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2, m_RotationOrder: 4}
+  roll:
+    controlPath:
+    min: -1
+    max: 1
+    center: 0
+    calibrated: 0
+    useSerial: 1
+    serialAxis: 0
+    deadZone: 0.08
+    sensitivity: 1
+    invert: 0
+    responseCurve: {serializedVersion: 2, m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2, m_RotationOrder: 4}
+  yaw:
+    controlPath:
+    min: -1
+    max: 1
+    center: 0
+    calibrated: 0
+    useSerial: 1
+    serialAxis: 2
+    deadZone: 0.08
+    sensitivity: 1
+    invert: 0
+    responseCurve: {serializedVersion: 2, m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2, m_RotationOrder: 4}
+  throttle:
+    controlPath:
+    min: -1
+    max: 1
+    center: 0
+    calibrated: 0
+    useSerial: 1
+    serialAxis: 3
+    deadZone: 0.08
+    sensitivity: 1
+    invert: 0
+    responseCurve: {serializedVersion: 2, m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2, m_RotationOrder: 4}
+  pointerX:
+    controlPath:
+    min: -1
+    max: 1
+    center: 0
+    calibrated: 0
+    deadZone: 0.08
+    sensitivity: 1
+    invert: 0
+    responseCurve: {serializedVersion: 2, m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2, m_RotationOrder: 4}
+  pointerY:
+    controlPath:
+    min: -1
+    max: 1
+    center: 0
+    calibrated: 0
+    deadZone: 0.08
+    sensitivity: 1
+    invert: 0
+    responseCurve: {serializedVersion: 2, m_Curve: [], m_PreInfinity: 2, m_PostInfinity: 2, m_RotationOrder: 4}
+  throttleRatePerSecond: 0.35
+  serialEnabled: 1
+  serialAutoDetectPort: 1
+  serialPort: COM3
+  serialBaudRate: 115200
+  serialReconnectSeconds: 2
+  serialThrottleMode: 1
+  serialThrottleRatePerSecond: 0.35
+  buttons:
+  - action: 0
+    controlPath:
+  - action: 1
+    controlPath:
+  - action: 2
+    controlPath:
+  - action: 3
+    controlPath:
+  - action: 4
+    controlPath:
+  - action: 5
+    controlPath:
+  - action: 6
+    controlPath:
+  - action: 7
+    controlPath:

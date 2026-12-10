@@ -1,5 +1,6 @@
 using System.Text;
 using JetCombat.Missions;
+using JetCombat.Input;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -24,6 +25,8 @@ namespace JetCombat.UI
         private GameObject objectivesPanel;
         private GameObject completePanel;
         private GameObject failedPanel;
+        private GameObject controllerSetupPanel;
+        private ControllerSetupScreen controllerSetupScreen;
 
         private GameObject mainFirstBtn;
         private GameObject settingsFirstBtn;
@@ -35,14 +38,17 @@ namespace JetCombat.UI
         private TMP_Text completeSummaryText;
         private TMP_Text failedReasonText;
 
+        private PlayerJetInput playerInput;
+
         private readonly StringBuilder sb = new StringBuilder(256);
         private float refreshTimer;
 
         public Canvas MenuCanvas => menuCanvas;
 
-        public void Initialize(MissionManager missionManager)
+        public void Initialize(MissionManager missionManager, PlayerJetInput localPlayerInput)
         {
             manager = missionManager;
+            playerInput = localPlayerInput;
             EnsureEventSystem();
             EnsurePanels();
             RefreshPanels();
@@ -125,6 +131,7 @@ namespace JetCombat.UI
             settingsInfo.text = "Graphics & control settings placeholder.";
             var settingsStack = CreateButtonStack(settingsPanel.transform, "SettingsButtons", new Vector2(0f, -160f));
             settingsFirstBtn = CreateMenuButton(settingsStack, "BtnBack", "Back", () => manager?.EnterMainMenu());
+            CreateMenuButton(settingsStack, "BtnControllerSetup", "Controller Setup", () => manager?.OpenControllerSetup());
 
             // 3. Full-screen Pause Menu (Esc)
             pausePanel = CreateFullscreenPanel(menuCanvas.transform, "PauseMenuPanel", new Color(0.03f, 0.05f, 0.08f, 0.88f));
@@ -133,7 +140,14 @@ namespace JetCombat.UI
             pauseFirstBtn = CreateMenuButton(pauseStack, "BtnResume", "Resume", () => manager?.ResumeGame());
             CreateMenuButton(pauseStack, "BtnRestart", "Restart", () => manager?.RetryMission());
             CreateMenuButton(pauseStack, "BtnMainMenu", "Main Menu", () => manager?.EnterMainMenu());
+            CreateMenuButton(pauseStack, "BtnControllerSetup", "Controller Setup", () => manager?.OpenControllerSetup());
             CreateMenuButton(pauseStack, "BtnQuitPause", "Quit", () => manager?.QuitGame());
+
+            // Full-screen controller mapping and calibration screen.
+            controllerSetupPanel = CreateFullscreenPanel(menuCanvas.transform, "ControllerSetupPanel", new Color(0.025f, 0.045f, 0.075f, 0.97f));
+            controllerSetupScreen = controllerSetupPanel.AddComponent<ControllerSetupScreen>();
+            controllerSetupScreen.Initialize(playerInput != null ? playerInput.CombinedFlightInput : null,
+                () => manager?.CloseControllerSetup());
 
             // 4. Full-screen Mission Complete
             completePanel = CreateFullscreenPanel(menuCanvas.transform, "MissionCompletePanel", new Color(0.03f, 0.10f, 0.06f, 0.92f));
@@ -166,6 +180,7 @@ namespace JetCombat.UI
             if (objectivesPanel != null) objectivesPanel.SetActive(st == MissionState.Active);
             if (completePanel != null) completePanel.SetActive(st == MissionState.Complete);
             if (failedPanel != null) failedPanel.SetActive(st == MissionState.Failed);
+            if (controllerSetupPanel != null) controllerSetupPanel.SetActive(st == MissionState.ControllerSetup);
 
             if (st == MissionState.Complete && completeSummaryText != null)
             {
@@ -197,6 +212,7 @@ namespace JetCombat.UI
                     MissionState.Paused => pauseFirstBtn,
                     MissionState.Complete => completeFirstBtn,
                     MissionState.Failed => failedFirstBtn,
+                    MissionState.ControllerSetup => controllerSetupScreen != null ? controllerSetupScreen.FirstSelectedObject : null,
                     _ => null
                 };
                 EventSystem.current.SetSelectedGameObject(sel);

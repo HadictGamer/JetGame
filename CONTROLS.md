@@ -52,6 +52,10 @@
 | `F1` | Toggle frame time overlay |
 | `F2` | Toggle camera smoothing |
 | `F3` | Cycle graphics quality |
+| `F5` | Recalibrate joystick |
+| `F6` | Open controller setup |
+| `Enter` | Confirm controller calibration |
+| `F7` | Toggle joystick input debug |
 | `F8` | Toggle mouse-aim debug |
 | `F10` | Toggle spike logger |
 | `K` | Damage jet part |
