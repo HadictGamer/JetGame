@@ -57,6 +57,7 @@ namespace JetCombat.Input
         private float guidedCalibrationEndsAt;
         private readonly float[] guidedSerialMin = new float[4];
         private readonly float[] guidedSerialMax = new float[4];
+        private bool pointerFallbackConfigured;
 
         public JoystickFlightInputData Settings => settings;
         public string DetectedDeviceName => device != null ? device.displayName : "None";
@@ -75,10 +76,12 @@ namespace JetCombat.Input
         public void Configure(JoystickFlightInputData data)
         {
             settings = data;
+            pointerFallbackConfigured = false;
             serial = ArduinoHOTAS.Instance;
             if (serial != null) serial.Configure(settings);
             LoadSavedBindings();
             RebuildAxisMap();
+            ConfigurePointerFallback();
             LoadSerialCalibration();
         }
 
@@ -351,10 +354,21 @@ namespace JetCombat.Input
             return result;
         }
 
-        public Vector2 ReadPointerDelta(float deltaTime, float pixelsPerSecond)
+        public Vector2 ReadPointerDelta(float deltaTime)
         {
-            return new Vector2(pointerXActive ? pointerXValue : 0f, pointerYActive ? pointerYValue : 0f)
-                   * (pixelsPerSecond * deltaTime);
+            float deadZone = settings != null ? settings.pointerDeadZone : 0.08f;
+            float x = ApplyPointerDeadZone(pointerXActive ? pointerXValue : 0f, deadZone);
+            float y = ApplyPointerDeadZone(pointerYActive ? pointerYValue : 0f, deadZone);
+            float speed = settings != null ? settings.pointerSpeedPixelsPerSecond : 500f;
+            return new Vector2(x, y) * (speed * deltaTime);
+        }
+
+        private static float ApplyPointerDeadZone(float value, float deadZone)
+        {
+            float magnitude = Mathf.Abs(value);
+            if (magnitude <= deadZone) return 0f;
+            magnitude = Mathf.InverseLerp(deadZone, 1f, magnitude);
+            return Mathf.Sign(value) * magnitude;
         }
 
         public bool IsButtonPressed(JoystickButtonAction action) => buttonPressed[(int)action];
@@ -596,6 +610,7 @@ namespace JetCombat.Input
         private void RefreshDevice()
         {
             needsDeviceRefresh = false;
+            pointerFallbackConfigured = false;
             device = null;
             allControls.Clear();
             axes.Clear();
@@ -642,6 +657,7 @@ namespace JetCombat.Input
             }
 
             RebuildAxisMap();
+            ConfigurePointerFallback();
             PlayerPrefs.Save();
             debugRefreshAt = 0f;
         }
@@ -780,6 +796,53 @@ namespace JetCombat.Input
         {
             if (settings == null) return;
             for (int i = 0; i < axes.Count; i++) SyncMappingCalibration(axes[i]);
+        }
+
+        private void ConfigurePointerFallback()
+        {
+            if (pointerFallbackConfigured || settings == null || axes.Count < 2) return;
+            if (!string.IsNullOrEmpty(settings.pointerX.controlPath) || !string.IsNullOrEmpty(settings.pointerY.controlPath))
+            {
+                pointerFallbackConfigured = true;
+                return;
+            }
+
+            int x = -1;
+            int y = -1;
+            if (settings.pointerStick == PointerStickPreference.SecondThumbStickOrHat)
+            {
+                for (int i = 0; i < axes.Count; i++)
+                {
+                    string path = axes[i].path.ToLowerInvariant();
+                    bool secondary = path.Contains("rightstick") || path.Contains("stick2") ||
+                                     path.Contains("thumb2") || path.Contains("second") || path.Contains("hat");
+                    if (!secondary) continue;
+                    if (x < 0 && (path.Contains("x") || path.EndsWith("horizontal"))) x = i;
+                    if (y < 0 && (path.Contains("y") || path.EndsWith("vertical"))) y = i;
+                }
+                if (x < 0 || y < 0)
+                {
+                    x = axes.Count >= 4 ? 2 : -1;
+                    y = axes.Count >= 4 ? 3 : -1;
+                }
+            }
+            if (x < 0 || y < 0)
+            {
+                x = 0;
+                y = 1;
+            }
+
+            settings.pointerX.controlPath = axes[x].path;
+            settings.pointerY.controlPath = axes[y].path;
+            settings.pointerX.center = axes[x].center;
+            settings.pointerX.min = axes[x].min;
+            settings.pointerX.max = axes[x].max;
+            settings.pointerX.calibrated = true;
+            settings.pointerY.center = axes[y].center;
+            settings.pointerY.min = axes[y].min;
+            settings.pointerY.max = axes[y].max;
+            settings.pointerY.calibrated = true;
+            pointerFallbackConfigured = true;
         }
 
         private void SaveBinding(FlightAxisAction action, JoystickAxisMapping mapping)

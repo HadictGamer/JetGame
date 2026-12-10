@@ -213,6 +213,14 @@ namespace JetCombat.Input
             }
 
             flightMap.Enable();
+            if (cameraAction == null)
+            {
+                Debug.LogError("Camera input action is missing from the Flight map.");
+            }
+            else
+            {
+                Debug.Log($"Camera input action enabled: {cameraAction.enabled}, bindings: {cameraAction.bindings.Count}");
+            }
         }
 
         private void OnDisable()
@@ -452,19 +460,22 @@ namespace JetCombat.Input
 
             if (manualLockModeActive)
             {
-                pendingMouseDelta = Vector2.zero;
+                Vector2 pointerDelta = Vector2.zero;
                 if (lookAction != null)
                 {
-                    manualPointerScreenPos += lookAction.ReadValue<Vector2>() * manualPointerSensitivity;
-                    manualPointerScreenPos.x = Mathf.Clamp(manualPointerScreenPos.x, 16f, Mathf.Max(16f, Screen.width - 16f));
-                    manualPointerScreenPos.y = Mathf.Clamp(manualPointerScreenPos.y, 16f, Mathf.Max(16f, Screen.height - 16f));
+                    pointerDelta += lookAction.ReadValue<Vector2>() * manualPointerSensitivity;
                 }
+                if (combinedFlightInput != null)
+                    pointerDelta += combinedFlightInput.ReadPointerDelta(Time.unscaledDeltaTime);
+                manualPointerScreenPos += pointerDelta;
+                manualPointerScreenPos.x = Mathf.Clamp(manualPointerScreenPos.x, 16f, Mathf.Max(16f, Screen.width - 16f));
+                manualPointerScreenPos.y = Mathf.Clamp(manualPointerScreenPos.y, 16f, Mathf.Max(16f, Screen.height - 16f));
             }
             else if (mouseAimEnabled && !suppressMouseAim && lookAction != null)
             {
                 pendingMouseDelta += lookAction.ReadValue<Vector2>();
                 if (combinedFlightInput != null)
-                    pendingMouseDelta += combinedFlightInput.ReadPointerDelta(Time.unscaledDeltaTime, 500f);
+                    pendingMouseDelta += combinedFlightInput.ReadPointerDelta(Time.unscaledDeltaTime);
             }
             else
             {
@@ -627,6 +638,13 @@ namespace JetCombat.Input
                     controlInput,
                     boundJet.Data != null ? boundJet.Data.throttleResponseRate : 0.6f);
 
+            if (manualLockModeActive)
+            {
+                controlInput.Pitch = Mathf.Clamp(controlInput.Pitch, -manualLockControlScale, manualLockControlScale);
+                controlInput.Roll = Mathf.Clamp(controlInput.Roll, -manualLockControlScale, manualLockControlScale);
+                controlInput.Yaw = Mathf.Clamp(controlInput.Yaw, -manualLockControlScale, manualLockControlScale);
+            }
+
             boundJet.SetControlInput(controlInput);
         }
 
@@ -685,6 +703,7 @@ namespace JetCombat.Input
 
         private void HandleCameraPerformed(InputAction.CallbackContext ctx)
         {
+            Debug.Log($"Camera-switch input fired: {ctx.control?.path ?? "unknown"}; action enabled={cameraAction != null && cameraAction.enabled}");
             OnCameraToggleRequested?.Invoke();
         }
 

@@ -29,7 +29,7 @@
 ## Camera
 | Key | What it does |
 |---|---|
-| `V` | Switch external and cockpit |
+| `V` | Cycle external and cockpit |
 | `Right Mouse` | Hold orbit, click unlock |
 | `Scroll Wheel` | Zoom camera in and out |
 
@@ -42,6 +42,7 @@
 | `H` | Toggle Heat or Radar seeker |
 | `L` | Toggle target lock |
 | `Y` | Toggle manual lock camera |
+| `Joystick button 2` | Toggle manual lock |
 | `X` | Deploy countermeasure flare |
 | `B` | Deploy countermeasure chaff |
 

@@ -16,6 +16,12 @@ namespace JetCombat.Input
         IncrementalStick
     }
 
+    public enum PointerStickPreference
+    {
+        SecondThumbStickOrHat,
+        MainStick
+    }
+
     public enum FlightAxisAction
     {
         Pitch,
@@ -72,6 +78,10 @@ namespace JetCombat.Input
         public JoystickAxisMapping throttle = new JoystickAxisMapping { useSerial = true, serialAxis = SerialAxis.Throttle };
         public JoystickAxisMapping pointerX = new JoystickAxisMapping();
         public JoystickAxisMapping pointerY = new JoystickAxisMapping();
+        [Header("Manual targeting pointer")]
+        public PointerStickPreference pointerStick = PointerStickPreference.SecondThumbStickOrHat;
+        [Min(0f)] public float pointerSpeedPixelsPerSecond = 500f;
+        [Range(0f, 0.5f)] public float pointerDeadZone = 0.08f;
         [Min(0f)] public float throttleRatePerSecond = 0.35f;
         [Header("Arduino Uno serial input")]
         public bool serialEnabled = true;

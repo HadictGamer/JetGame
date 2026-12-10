@@ -283,6 +283,7 @@ namespace JetCombat.Camera
         {
             currentMode = currentMode == CameraMode.External ? CameraMode.Cockpit : CameraMode.External;
             ApplyCameraMode();
+            Debug.Log($"Camera-switch applied: {currentMode} (external={(chaseCamera != null ? chaseCamera.name : "missing")}, cockpit={(cockpitCamera != null ? cockpitCamera.name : "missing")}, marker={(cockpitAnchor != null ? cockpitAnchor.name : "missing")})");
         }
 
         public void SetCameraMode(CameraMode mode)
@@ -293,6 +294,15 @@ namespace JetCombat.Camera
 
         private void ApplyCameraMode()
         {
+            if (cockpitCamera != null)
+            {
+                var cockpitLens = cockpitCamera.Lens;
+                cockpitLens.NearClipPlane = 0.01f;
+                cockpitCamera.Lens = cockpitLens;
+                if (cockpitAnchor != null)
+                    cockpitCamera.transform.SetPositionAndRotation(cockpitAnchor.position, cockpitAnchor.rotation);
+            }
+
             if (chaseCamera != null)
             {
                 chaseCamera.Priority = currentMode == CameraMode.External ? activePriority : inactivePriority;
@@ -307,6 +317,9 @@ namespace JetCombat.Camera
             {
                 freeLookCamera.Priority = inactivePriority;
             }
+
+            if (currentMode == CameraMode.Cockpit && (cockpitCamera == null || cockpitAnchor == null))
+                Debug.LogWarning("Cockpit camera requested but its Cinemachine camera or CockpitCam marker is missing.");
 
             if (playerInput != null)
             {

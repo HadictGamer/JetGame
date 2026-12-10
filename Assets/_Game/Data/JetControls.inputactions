@@ -591,6 +591,17 @@
                 },
                 {
                     "name": "",
+                    "id": "b6d0d5b0-2222-4000-8000-000000000058",
+                    "path": "<Joystick>/button0",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Joystick",
+                    "action": "Camera",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
                     "id": "b6d0d5b0-2222-4000-8000-000000000029",
                     "path": "<Mouse>/leftButton",
                     "interactions": "",
@@ -684,6 +695,17 @@
                     "interactions": "",
                     "processors": "",
                     "groups": "Keyboard",
+                    "action": "ToggleManualLockCamera",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "b6d0d5b0-2222-4000-8000-000000000059",
+                    "path": "<Joystick>/button1",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Joystick",
                     "action": "ToggleManualLockCamera",
                     "isComposite": false,
                     "isPartOfComposite": false
