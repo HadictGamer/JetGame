@@ -77,6 +77,11 @@ namespace JetCombat.Input
         private bool rmbHeld;
         private float rmbDownTime;
         private float rmbAccumMovePx;
+        private bool weaponDisplayInitialized;
+        private SecondaryWeaponCategory lastWeaponDisplayCategory;
+        private MissileSeekerMode lastWeaponDisplaySeeker;
+        private HardpointWeaponType lastWeaponDisplayType;
+        private int lastWeaponDisplayCount = -1;
 
         public SecondaryWeaponCategory SelectedCategory => selectedCategory;
         public MissileSeekerMode SelectedSeekerMode => selectedSeekerMode;
@@ -519,34 +524,51 @@ namespace JetCombat.Input
             if (hotas == null || boundJet == null) return;
             int speedKts = Mathf.RoundToInt(boundJet.Speed * 1.94384f);
             int altFt = Mathf.RoundToInt(boundJet.Altitude * 3.28084f);
-            int heading = Mathf.RoundToInt(Mathf.Repeat(boundJet.transform.eulerAngles.y, 360f)) % 360;
-            float gForce = boundJet.GForce;
 
             hotas.lcdLine1 = $"SPD{speedKts,4} ALT{altFt,6}";
-            hotas.lcdLine2 = $"HDG{heading:000} G{gForce,4:0.0}";
+            HardpointWeaponType selectedType = SelectedSecondaryType;
+            int selectedCount = selectedType == HardpointWeaponType.Empty
+                ? 0
+                : GetRemainingDisplayCount(selectedType);
+            if (!weaponDisplayInitialized || selectedType != lastWeaponDisplayType ||
+                selectedCategory != lastWeaponDisplayCategory || selectedSeekerMode != lastWeaponDisplaySeeker ||
+                selectedCount != lastWeaponDisplayCount)
+            {
+                string label = selectedType switch
+                {
+                    HardpointWeaponType.HeatSeekingMissile => "WPN HEAT",
+                    HardpointWeaponType.RadarMissile => "WPN RADAR",
+                    HardpointWeaponType.RocketPod => "WPN ROCKET",
+                    HardpointWeaponType.Bomb => "WPN BOMB",
+                    _ => "WPN NONE"
+                };
+                hotas.lcdLine2 = label;
+                hotas.digit = selectedType == HardpointWeaponType.Empty
+                    ? '-'
+                    : (char)('0' + Mathf.Clamp(selectedCount, 0, 9));
+                weaponDisplayInitialized = true;
+                lastWeaponDisplayType = selectedType;
+                lastWeaponDisplayCategory = selectedCategory;
+                lastWeaponDisplaySeeker = selectedSeekerMode;
+                lastWeaponDisplayCount = selectedCount;
+            }
+        }
 
-            bool anyMissileFitted = false;
+        private int GetRemainingDisplayCount(HardpointWeaponType type)
+        {
+            int total = 0;
             for (int i = 0; i < hardpoints.Length; i++)
             {
-                var hp = hardpoints[i];
-                if (hp != null && (hp.WeaponType == HardpointWeaponType.HeatSeekingMissile ||
-                                   hp.WeaponType == HardpointWeaponType.RadarMissile ||
-                                   hp.WeaponType == HardpointWeaponType.MissilePlaceholder))
-                {
-                    anyMissileFitted = true;
-                    break;
-                }
+                HardpointController hp = hardpoints[i];
+                if (hp == null) continue;
+                bool match = type == HardpointWeaponType.HeatSeekingMissile
+                    ? hp.IsHeatSeekingMissile
+                    : type == HardpointWeaponType.RadarMissile
+                        ? hp.IsRadarGuidedMissile
+                        : hp.WeaponType == type;
+                if (match) total += hp.RemainingOrdnance;
             }
-
-            if (!anyMissileFitted)
-            {
-                hotas.digit = '-';
-            }
-            else
-            {
-                int missilesLeft = GetRemainingCategoryCount(SecondaryWeaponCategory.Missile);
-                hotas.digit = (char)('0' + Mathf.Clamp(missilesLeft, 0, 9));
-            }
+            return total;
         }
 
         private void FixedUpdate()
