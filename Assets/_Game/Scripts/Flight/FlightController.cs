@@ -166,7 +166,14 @@ namespace JetCombat.Flight
 
         private void UpdateThrottleAndFuel(float dt)
         {
-            throttle = Mathf.Clamp01(throttle + currentInput.ThrottleDelta * jetData.throttleResponseRate * dt);
+            if (currentInput.HasAbsoluteThrottle)
+            {
+                throttle = Mathf.Clamp01(currentInput.AbsoluteThrottle);
+            }
+            else
+            {
+                throttle = Mathf.Clamp01(throttle + currentInput.ThrottleDelta * jetData.throttleResponseRate * dt);
+            }
             bool hasFuel = Fuel > 0f;
             bool engineAlive = damageReceiver == null || damageReceiver.GetCondition(JetPartType.Engine) > 0f;
             bool abRequested = currentInput.Afterburner ||

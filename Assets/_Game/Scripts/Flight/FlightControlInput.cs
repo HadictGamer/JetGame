@@ -17,6 +17,8 @@ namespace JetCombat.Flight
         public float Roll;
         public float Yaw;
         public float ThrottleDelta;
+        public bool HasAbsoluteThrottle;
+        public float AbsoluteThrottle;
         public float TrimDelta;
         public bool Afterburner;
         public bool Airbrake;

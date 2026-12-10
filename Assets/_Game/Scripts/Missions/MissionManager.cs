@@ -215,6 +215,9 @@ namespace JetCombat.Missions
         {
             currentState = MissionState.Select;
             activeMission = null;
+            AiCombatController.SuppressAllCombat = true;
+            RadarThreatEmitter.SuppressAllEmitters = true;
+
             HideAllGates();
             ResetPlayerJet();
             if (headingTapeUI != null) headingTapeUI.SetTargetMarker(false, Vector3.zero);
@@ -248,6 +251,9 @@ namespace JetCombat.Missions
             hitsLanded = 0;
             FailReason = string.Empty;
 
+            AiCombatController.SuppressAllCombat = false;
+            RadarThreatEmitter.SuppressAllEmitters = false;
+
             ResetPlayerJet();
             ResetMissionEntities(data);
 
@@ -266,6 +272,9 @@ namespace JetCombat.Missions
             FailReason = string.Empty;
             requiredAiCount = sceneDrones.Length;
             requiredGroundCount = sceneGroundTargets.Length;
+
+            AiCombatController.SuppressAllCombat = true;
+            RadarThreatEmitter.SuppressAllEmitters = true;
 
             HideAllGates();
             ResetPlayerJet();
@@ -346,6 +355,9 @@ namespace JetCombat.Missions
 
         private void ResetMissionEntities(MissionData data)
         {
+            AiCombatController.SuppressAllCombat = true;
+            RadarThreatEmitter.SuppressAllEmitters = true;
+
             HideAllGates();
             if (data.missionType == MissionType.Destroy)
             {
@@ -380,6 +392,14 @@ namespace JetCombat.Missions
             {
                 requiredAiCount = 0;
                 requiredGroundCount = 0;
+                for (int i = 0; i < sceneDrones.Length; i++)
+                {
+                    if (sceneDrones[i] != null) sceneDrones[i].gameObject.SetActive(false);
+                }
+                for (int i = 0; i < sceneGroundTargets.Length; i++)
+                {
+                    if (sceneGroundTargets[i] != null) sceneGroundTargets[i].gameObject.SetActive(false);
+                }
                 Vector3[] gates = data.gatePositions;
                 int count = gates != null ? Mathf.Min(gates.Length, gatePool.Length) : 0;
                 for (int i = 0; i < count; i++)

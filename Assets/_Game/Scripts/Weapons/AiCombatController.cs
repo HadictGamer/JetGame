@@ -21,12 +21,15 @@ namespace JetCombat.Weapons
     /// </summary>
     public class AiCombatController : MonoBehaviour
     {
+        public static bool SuppressAllCombat;
+
         [SerializeField] private AiCombatRole role = AiCombatRole.HeatFighter;
         [SerializeField] private MissileData heatMissileData;
         [SerializeField] private MissileData radarMissileData;
         [SerializeField] private CannonController cannon;
         [SerializeField] private DamageReceiver selfDamage;
         [SerializeField] private GroundTarget selfGroundTarget;
+        [SerializeField, Min(500f)] private float maxEngagementRange = 4500f;
         [SerializeField, Min(200f)] private float cannonMaxRange = 1000f;
         [SerializeField, Range(5f, 45f)] private float cannonConeHalfAngleDeg = 18f;
         [SerializeField, Min(1f)] private float missileCooldown = 10f;
@@ -132,7 +135,12 @@ namespace JetCombat.Weapons
 
         private void Update()
         {
-            if (role == AiCombatRole.Unarmed || role == AiCombatRole.GroundRadar) return;
+            if (SuppressAllCombat || role == AiCombatRole.Unarmed || role == AiCombatRole.GroundRadar)
+            {
+                StopCannon();
+                ResetAiLock();
+                return;
+            }
             if ((selfDamage != null && selfDamage.IsDestroyed) || (selfGroundTarget != null && selfGroundTarget.IsDestroyed))
             {
                 StopCannon();
@@ -185,7 +193,7 @@ namespace JetCombat.Weapons
 
             missileCooldownTimer = Mathf.Max(0f, missileCooldownTimer - dt);
 
-            float maxRange = data.seekerMaxRange;
+            float maxRange = Mathf.Min(data.seekerMaxRange, maxEngagementRange);
             float acquireCone = role == AiCombatRole.GroundSam ? 180f : data.seekerConeHalfAngleDeg;
             float holdCone = role == AiCombatRole.GroundSam ? 180f : data.maxTrackAngleDeg;
             bool clearLos = HasClearLos(origin, playerJet.transform.position);
@@ -259,6 +267,7 @@ namespace JetCombat.Weapons
                 name);
 
             missileCooldownTimer = missileCooldown;
+            ResetAiLock();
             Debug.Log($"AI fire: {(useRadar ? "radar" : "heat")} missile ({name})");
         }
     }

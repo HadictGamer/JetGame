@@ -12,9 +12,11 @@ namespace JetCombat.Weapons
     public class RadarThreatEmitter : MonoBehaviour
     {
         public static readonly List<RadarThreatEmitter> ActiveEmitters = new List<RadarThreatEmitter>(16);
+        public static bool SuppressAllEmitters;
 
         [SerializeField] private MissileData radarMissileData;
-        [SerializeField, Min(500f)] private float fallbackLockRange = 9000f;
+        [SerializeField, Min(500f)] private float fallbackLockRange = 4500f;
+        [SerializeField, Min(500f)] private float maxEngagementRange = 4500f;
         [SerializeField] private bool useForwardCone = true;
         [SerializeField] private bool emitterEnabled = true;
 
@@ -54,14 +56,15 @@ namespace JetCombat.Weapons
 
         private void FixedUpdate()
         {
-            if (!emitterEnabled)
+            if (SuppressAllEmitters || !emitterEnabled)
             {
                 ResetLock();
                 return;
             }
 
             float dt = Time.fixedDeltaTime;
-            float maxRange = radarMissileData != null ? radarMissileData.seekerMaxRange : fallbackLockRange;
+            float dataRange = radarMissileData != null ? radarMissileData.seekerMaxRange : fallbackLockRange;
+            float maxRange = Mathf.Min(dataRange, maxEngagementRange);
             float acquireCone = radarMissileData != null ? radarMissileData.seekerConeHalfAngleDeg : 40f;
             float holdCone = radarMissileData != null ? radarMissileData.maxTrackAngleDeg : 48f;
             float minLockT = radarMissileData != null ? radarMissileData.autoMinLockTime : 1.8f;

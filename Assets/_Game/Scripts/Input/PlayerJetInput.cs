@@ -408,7 +408,18 @@ namespace JetCombat.Input
 
         private void Update()
         {
+            var hotas = ArduinoHOTAS.Instance;
+            if (hotas != null)
+            {
+                UpdateHotasTelemetry(hotas);
+            }
+
             if (flightMap == null || boundJet == null || inputBlocked) return;
+
+            if (hotas != null && hotas.Connected && hotas.ButtonDown)
+            {
+                FireSelectedSecondary();
+            }
 
             if (manualLockModeActive)
             {
@@ -472,40 +483,91 @@ namespace JetCombat.Input
             }
         }
 
+        private void UpdateHotasTelemetry(ArduinoHOTAS hotas)
+        {
+            if (hotas == null || boundJet == null) return;
+            int speedKts = Mathf.RoundToInt(boundJet.Speed * 1.94384f);
+            int altFt = Mathf.RoundToInt(boundJet.Altitude * 3.28084f);
+            int heading = Mathf.RoundToInt(Mathf.Repeat(boundJet.transform.eulerAngles.y, 360f)) % 360;
+            float gForce = boundJet.GForce;
+
+            hotas.lcdLine1 = $"SPD{speedKts,4} ALT{altFt,6}";
+            hotas.lcdLine2 = $"HDG{heading:000} G{gForce,4:0.0}";
+
+            bool anyMissileFitted = false;
+            for (int i = 0; i < hardpoints.Length; i++)
+            {
+                var hp = hardpoints[i];
+                if (hp != null && (hp.WeaponType == HardpointWeaponType.HeatSeekingMissile ||
+                                   hp.WeaponType == HardpointWeaponType.RadarMissile ||
+                                   hp.WeaponType == HardpointWeaponType.MissilePlaceholder))
+                {
+                    anyMissileFitted = true;
+                    break;
+                }
+            }
+
+            if (!anyMissileFitted)
+            {
+                hotas.digit = '-';
+            }
+            else
+            {
+                int missilesLeft = GetRemainingCategoryCount(SecondaryWeaponCategory.Missile);
+                hotas.digit = (char)('0' + Mathf.Clamp(missilesLeft, 0, 9));
+            }
+        }
+
         private void FixedUpdate()
         {
             if (flightMap == null || boundJet == null || inputBlocked) return;
 
             float dt = Time.fixedDeltaTime;
-            float keyPitch = pitchAction.ReadValue<float>();
-            if (invertPitch) keyPitch = -keyPitch;
-            float keyRoll = rollAction.ReadValue<float>();
-            float keyYaw = yawAction.ReadValue<float>();
+            var hotas = ArduinoHOTAS.Instance;
+            bool hotasActive = hotas != null && hotas.Connected;
 
-            float rampRate = stickInputRampTime > 0.001f ? dt / stickInputRampTime : 100f;
-            smoothedPitch = Mathf.MoveTowards(smoothedPitch, keyPitch, rampRate);
-            smoothedRoll = Mathf.MoveTowards(smoothedRoll, keyRoll, rampRate);
-            smoothedYaw = Mathf.MoveTowards(smoothedYaw, keyYaw, rampRate);
+            float outPitch;
+            float outRoll;
+            float outYaw;
 
-            float outPitch = smoothedPitch;
-            float outRoll = smoothedRoll;
-            float outYaw = smoothedYaw;
-
-            if (manualLockModeActive)
+            if (hotasActive)
             {
-                outPitch *= manualLockControlScale;
-                outRoll *= manualLockControlScale;
-                outYaw *= manualLockControlScale;
+                outPitch = Mathf.Clamp(hotas.Pitch, -1f, 1f);
+                outRoll = Mathf.Clamp(hotas.Roll, -1f, 1f);
+                outYaw = Mathf.Clamp(hotas.Yaw, -1f, 1f);
             }
-            else if (mouseAimEnabled && !suppressMouseAim && mouseAimController != null && aimCamera != null)
+            else
             {
-                Vector2 delta = pendingMouseDelta;
-                pendingMouseDelta = Vector2.zero;
-                mouseAimController.ComputeSteering(boundJet, boundRb, delta, aimCamera, dt, out float mPitch, out float mRoll, out float mYaw);
+                float keyPitch = pitchAction.ReadValue<float>();
+                if (invertPitch) keyPitch = -keyPitch;
+                float keyRoll = rollAction.ReadValue<float>();
+                float keyYaw = yawAction.ReadValue<float>();
 
-                if (Mathf.Abs(keyPitch) < 0.05f) outPitch = mPitch;
-                if (Mathf.Abs(keyRoll) < 0.05f) outRoll = mRoll;
-                if (Mathf.Abs(keyYaw) < 0.05f) outYaw = mYaw;
+                float rampRate = stickInputRampTime > 0.001f ? dt / stickInputRampTime : 100f;
+                smoothedPitch = Mathf.MoveTowards(smoothedPitch, keyPitch, rampRate);
+                smoothedRoll = Mathf.MoveTowards(smoothedRoll, keyRoll, rampRate);
+                smoothedYaw = Mathf.MoveTowards(smoothedYaw, keyYaw, rampRate);
+
+                outPitch = smoothedPitch;
+                outRoll = smoothedRoll;
+                outYaw = smoothedYaw;
+
+                if (manualLockModeActive)
+                {
+                    outPitch *= manualLockControlScale;
+                    outRoll *= manualLockControlScale;
+                    outYaw *= manualLockControlScale;
+                }
+                else if (mouseAimEnabled && !suppressMouseAim && mouseAimController != null && aimCamera != null)
+                {
+                    Vector2 delta = pendingMouseDelta;
+                    pendingMouseDelta = Vector2.zero;
+                    mouseAimController.ComputeSteering(boundJet, boundRb, delta, aimCamera, dt, out float mPitch, out float mRoll, out float mYaw);
+
+                    if (Mathf.Abs(keyPitch) < 0.05f) outPitch = mPitch;
+                    if (Mathf.Abs(keyRoll) < 0.05f) outRoll = mRoll;
+                    if (Mathf.Abs(keyYaw) < 0.05f) outYaw = mYaw;
+                }
             }
 
             FlightControlInput controlInput = new FlightControlInput
@@ -514,6 +576,8 @@ namespace JetCombat.Input
                 Roll = outRoll,
                 Yaw = outYaw,
                 ThrottleDelta = throttleAction.ReadValue<float>(),
+                HasAbsoluteThrottle = hotasActive,
+                AbsoluteThrottle = hotasActive ? Mathf.Clamp01(hotas.Throttle) : 0f,
                 Afterburner = afterburnerToggled,
                 TrimDelta = pitchTrimAction != null ? pitchTrimAction.ReadValue<float>() : 0f,
                 Airbrake = airbrakeAction.IsPressed(),
@@ -587,6 +651,11 @@ namespace JetCombat.Input
         }
 
         private void HandleMissilePerformed(InputAction.CallbackContext ctx)
+        {
+            FireSelectedSecondary();
+        }
+
+        private void FireSelectedSecondary()
         {
             if (inputBlocked || boundJet == null || hardpoints.Length == 0)
             {
